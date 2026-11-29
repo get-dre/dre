@@ -537,6 +537,18 @@ struct Statement {
     /// Whether this statement's result is its query's tab: the file's last statement, when the
     /// query has `tab: true`.
     tab: bool,
+    /// The base query an `extends:` overlay wraps this statement around, so the columns it
+    /// reads are checked before it runs.
+    base_sql: Option<String>,
+}
+
+/// Which renderer a SQL text or template value renders with.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct RendererKey {
+    /// `None`: the inherited connection, for paths and template values.
+    connection: Option<String>,
+    /// A bundle's query: its vars, as JSON text. `None`: the Binding's.
+    vars: Option<String>,
 }
 
 struct BindingRun<'a> {
@@ -576,8 +588,8 @@ struct BindingRun<'a> {
     query_failed: Arc<AtomicBool>,
     /// The Binding's connections and their sessions.
     pool: Option<Arc<Pool>>,
-    /// One renderer per connection (`None`: the inherited one, for paths and template values).
-    renderers: BTreeMap<Option<String>, Arc<Renderer>>,
+    /// One renderer per connection, and for a bundle's query per vars.
+    renderers: BTreeMap<RendererKey, Arc<Renderer>>,
     started: Instant,
     started_at: chrono::DateTime<chrono::Utc>,
     produced: Vec<Produced>,

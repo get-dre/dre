@@ -179,6 +179,12 @@ A Set uses both `exclude:` and `queries:`.
 
 A Set either leaves queries out (`exclude:`) or replaces them (`queries:`), not both.
 
+### extends-chain
+
+`extends:` names a report that itself uses `extends:`.
+
+A report can build on a report that has its own queries, never on one that uses `extends:`: there are no chains. Build on the report it extends, or copy it.
+
 ### for-each-failed
 
 A per-row output can't be split by its key.
@@ -358,6 +364,12 @@ A `component:` entry names a `.json` file that isn't in the project or any insta
 A required key is missing.
 
 The file leaves out a key it needs, e.g. `name:` in dre_project.yml, or the name of a report outside a report folder.
+
+### missing-output
+
+A report that uses `extends:` has no `output:`.
+
+`extends:` never takes the base's output, destinations or schedules, so the report says where its result goes with its own `output:`.
 
 ### missing-queries
 
@@ -569,6 +581,12 @@ The name in `queries:` (or a Set's `exclude:`/`queries:`, an output's `queries:`
 
 `ref('name')` must name a `.sql` file under `reports/` or a lookup under `lookups/`.
 
+### unknown-report
+
+`extends:` names a report that doesn't exist.
+
+A report that uses `extends:` builds on another report of the project, by its name. Check the spelling.
+
 ### unknown-run-attribute
 
 `run.<x>` isn't part of the run context.
@@ -592,6 +610,12 @@ A schedule names a timing that doesn't exist.
 A .sql file no YAML lists would run as an unmanaged report.
 
 A `.sql` file no YAML lists in `queries:` (and no `ref()` uses) is an unmanaged report. It's an error unless `allow_unmanaged: true` in dre_project.yml opts in; then it runs with the folder's settings, for quick tests, with a warning. List it in a report YAML, or delete it.
+
+### unread-var
+
+A report that uses `extends:` sets a var its base doesn't read.
+
+Beside `extends:`, `vars:` may only set vars the base reads: one in its `vars:`, `var_schema:` or the project's, or one its SQL reads with `var('name')`. Check the spelling, or remove it.
 
 ### unrecognized-yaml
 
@@ -714,6 +738,12 @@ Every query of the output returned no rows (or a query with `on_empty: fail` ret
 A query failed on the database.
 
 The database rejected or failed a statement: a syntax error, a missing table, a permission. The message names the file and line.
+
+### unknown-column
+
+An overlay names a column the base query doesn't return.
+
+A report that uses `extends:` filters, groups, picks or sorts the base query's columns by name. The run (and `dre validate --live`) reads the columns the base returns first and stops if one isn't there; the message lists them.
 
 ## Delivery
 

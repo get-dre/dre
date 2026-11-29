@@ -409,6 +409,8 @@ impl Loader {
                 default_set: None,
                 timezone: None,
                 has_sets: false,
+                extends: Vec::new(),
+                built_from_verified: false,
                 bindings: Vec::new(),
                 base: Binding::default(),
             });

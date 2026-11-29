@@ -2,7 +2,56 @@
 
 use super::*;
 
+/// A list of schedules: a schedules.yml file, or a report's own `schedules:`.
+pub(super) struct ScheduleList {
+    /// The report whose `schedules:` it is. `None`: a schedules.yml file.
+    report: Option<String>,
+    file: PathBuf,
+    entries: config::schedule::SchedulesFile,
+}
+
+/// The report whose own `schedules:` declares the schedule `name`.
+pub(super) fn owner(reports: &[ScheduleList], name: Option<&str>) -> Option<String> {
+    let name = name?;
+    reports
+        .iter()
+        .find(|r| {
+            r.entries.0.iter().any(
+                |e| matches!(&e.value, Loose::Ok(m) if matches!(&m.name, Some(Loose::Ok(n)) if n == name)),
+            )
+        })
+        .and_then(|r| r.report.clone())
+}
+
 impl Loader {
+    /// Take each report's own `schedules:` out of its YAML, to load with schedules.yml.
+    pub(super) fn take_report_schedules(
+        &mut self,
+        reports: &mut [super::reports::RawReport],
+    ) -> Vec<ScheduleList> {
+        let mut out = Vec::new();
+        for r in reports {
+            let Some(s) = r.typed.schedules.take() else {
+                continue;
+            };
+            let file = r.keys.get("schedules").unwrap_or(&r.file).display.clone();
+            match s.value {
+                Loose::Ok(entries) => out.push(ScheduleList {
+                    report: Some(r.name.clone()),
+                    file,
+                    entries,
+                }),
+                Loose::Bad(_) => self.diags.error(
+                    Code::InvalidSchedule,
+                    Some(file),
+                    s.line(),
+                    format!("report `{}`: `schedules` must be a list of schedules", r.name),
+                ),
+            }
+        }
+        out
+    }
+
     /// Schedules live only in schedules.yml (named, with vars); anywhere else is an error.
     pub(super) fn moved_to_schedules(&mut self, file: &Path, line: Option<usize>, ctx: &str) {
         self.diags.error(
@@ -135,6 +184,7 @@ impl Loader {
     pub(super) fn parse_schedules(
         &mut self,
         files: &[Rc<YamlFile>],
+        report_schedules: Vec<ScheduleList>,
         project: &Project,
         broken_timings: &BTreeSet<String>,
         unbuilt_reports: &BTreeSet<String>,
@@ -142,19 +192,53 @@ impl Loader {
         let mut out = Vec::new();
         let mut used_timings = BTreeSet::new();
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
-        for yf in files {
-            let Ok(Loose::Ok(items)) = de::from_node::<Loose<config::schedule::SchedulesFile>>(&yf.node)
-            else {
-                continue;
-            };
-            for item in &items.0 {
-                // Schedules files are recognised by every item being a map with a name or target.
-                let Loose::Ok(m) = &item.value else { continue };
+        // schedules.yml entries first, then each report's own, in report name order.
+        let sources: Vec<ScheduleList> = files
+            .iter()
+            .filter_map(
+                |yf| match de::from_node::<Loose<config::schedule::SchedulesFile>>(&yf.node) {
+                    Ok(Loose::Ok(entries)) => Some(ScheduleList {
+                        report: None,
+                        file: yf.display.clone(),
+                        entries,
+                    }),
+                    _ => None,
+                },
+            )
+            .chain(report_schedules)
+            .collect();
+        for src in &sources {
+            let owner = src.report.as_deref();
+            for item in &src.entries.0 {
                 let line = item.line();
-                let file = Some(yf.display.clone());
+                let file = Some(src.file.clone());
+                // Schedules files are recognised by every item being a map with a name or target.
+                let Loose::Ok(m) = &item.value else {
+                    if let Some(r) = owner {
+                        self.diags.error(
+                            Code::InvalidSchedule,
+                            file,
+                            line,
+                            format!("report `{r}`: every `schedules:` entry must be a map"),
+                        );
+                    }
+                    continue;
+                };
                 let s = |v: &Option<Loose<String>>| v.as_ref().and_then(Loose::ok).cloned();
-                let (select, report, set) = (s(&m.select), s(&m.report), s(&m.set));
+                let (mut select, mut report, set) = (s(&m.select), s(&m.report), s(&m.set));
                 let mut ok = true;
+                if let Some(r) = owner {
+                    if m.select.is_some() || m.report.is_some() {
+                        self.diags.error(
+                            Code::InvalidSchedule,
+                            file.clone(),
+                            line,
+                            format!("report `{r}`: a report's `schedules:` entry runs that report; drop its `report:` or `select:`, or move it to schedules.yml"),
+                        );
+                        ok = false;
+                    }
+                    (select, report) = (None, Some(r.to_string()));
+                }
                 let name = match &m.name {
                     Some(Loose::Ok(n)) if is_identifier(n) => {
                         if let Some(prev) = seen.get(n) {
@@ -166,10 +250,7 @@ impl Loader {
                             );
                             ok = false;
                         }
-                        seen.insert(
-                            n.clone(),
-                            format!("{}:{}", yf.display.display(), line.unwrap_or(0)),
-                        );
+                        seen.insert(n.clone(), format!("{}:{}", src.file.display(), line.unwrap_or(0)));
                         n.clone()
                     }
                     Some(Loose::Ok(n)) => {
@@ -329,6 +410,8 @@ impl Loader {
                 }
                 if let Some(rn) = &report {
                     match project.report(rn) {
+                        // The report's own errors say why it didn't load.
+                        None if owner.is_some() => ok = false,
                         None => {
                             self.diags.error(
                                 Code::SelectorMatchesNothing,
@@ -371,7 +454,7 @@ impl Loader {
                     (Some(v), _) => {
                         let t = self.timezone_str(
                             v.value.ok().map(String::as_str),
-                            &yf.display,
+                            &src.file,
                             line,
                             &format!("schedule `{name}`: `timezone`"),
                         );
@@ -404,7 +487,7 @@ impl Loader {
                         enabled,
                         vars,
                         timezone,
-                        location: (yf.display.clone(), line),
+                        location: (src.file.clone(), line),
                     });
                 }
             }

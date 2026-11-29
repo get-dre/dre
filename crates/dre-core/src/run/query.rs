@@ -65,7 +65,7 @@ impl BindingRun<'_> {
         let queries = self.b.queries.clone();
         for (query_index, q) in queries.iter().enumerate() {
             let conn = self.connection_of(&q.query)?;
-            let renderer = self.renderer(Some(&conn))?;
+            let renderer = self.query_renderer(&conn, q)?;
             let sts = self.render_query(&renderer, q, query_index, &conn, &mut two_tabs)?;
             for w in renderer.take_warnings() {
                 self.ui.warn(&w);
@@ -147,6 +147,7 @@ impl BindingRun<'_> {
         let t = Instant::now();
         let exec = {
             let mut s = session.lock().unwrap();
+            self.check_overlay_columns(&mut s, st)?;
             let (p, _log_scope) = s
                 .statement(st.sensitive)
                 .map_err(|e| Fail::new(Code::ConnectionFailed, e))?;
@@ -302,7 +303,7 @@ impl BindingRun<'_> {
             let rendered = self
                 .connection_of(&q.query)
                 .and_then(|conn| {
-                    let renderer = self.renderer(Some(&conn))?;
+                    let renderer = self.query_renderer(&conn, q)?;
                     let mut two = None;
                     self.render_query(&renderer, q, 0, &conn, &mut two)
                 })
@@ -429,6 +430,10 @@ impl BindingRun<'_> {
                 }
                 continue;
             }
+            if let Err(e) = self.check_overlay_columns(&mut s, st) {
+                failures.push(e.message);
+                continue;
+            }
             let result = {
                 let (process, _log_scope) = s.statement(st.sensitive)?;
                 process.check(&st.text)
@@ -458,6 +463,47 @@ impl BindingRun<'_> {
         } else {
             Err(Fail::new(Code::QueryFailed, failures.join("\n    ")))
         }
+    }
+
+    /// The columns an `extends:` overlay reads, against those its base query returns: read with
+    /// the base wrapped in `where 1 = 0`. When the base itself fails, the statement says why.
+    fn check_overlay_columns(&self, s: &mut Session, st: &Statement) -> Result<(), Fail> {
+        let Some(base) = &st.base_sql else {
+            return Ok(());
+        };
+        let Some(o) = self
+            .b
+            .queries
+            .get(st.query_index)
+            .and_then(|q| q.overlay.as_ref())
+        else {
+            return Ok(());
+        };
+        let probe = format!("select * from (\n{base}\n) as base where 1 = 0");
+        let mut columns: Option<Vec<String>> = None;
+        let names =
+            |schema: &arrow::datatypes::SchemaRef| schema.fields().iter().map(|f| f.name().clone()).collect();
+        let exec = {
+            let Ok((p, _log_scope)) = s.statement(st.sensitive) else {
+                return Ok(());
+            };
+            p.execute(&probe, Some(1), &mut |schema, _| {
+                columns.get_or_insert_with(|| names(schema));
+                Ok(())
+            })
+        };
+        match exec {
+            Ok(Execution::Result { schema, .. }) => {
+                columns.get_or_insert_with(|| names(&schema));
+            }
+            Ok(Execution::NoResult { .. }) | Err(_) => return Ok(()),
+        }
+        o.check_columns(&columns.unwrap_or_default()).map_err(|m| {
+            Fail::new(
+                Code::UnknownColumn,
+                format!("{}:{}: {m}", st.file.display(), st.line),
+            )
+        })
     }
 
     /// Declared source `columns` against the real table, once per source table, connection and

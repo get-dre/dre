@@ -65,6 +65,7 @@ use schedules::is_timing_registry;
 use sets::is_set_registry;
 
 mod discover;
+mod extends;
 mod outputs;
 mod plugins;
 mod project_file;
@@ -98,6 +99,22 @@ pub const REPORT_KEYS: &[&str] = &[
     "var_schema",
     "timezone",
     "locale",
+    "extends",
+    "set",
+    "schedules",
+];
+/// The report keys a report that uses `extends:` may set beside it.
+pub const EXTENDS_KEYS: &[&str] = &[
+    "name",
+    "description",
+    "meta",
+    "tags",
+    "extends",
+    "set",
+    "vars",
+    "queries",
+    "output",
+    "schedules",
 ];
 /// Declares the project's plugin packages, only in root dependencies.yml.
 const PLUGINS_KEY: &str = "plugins";
@@ -170,6 +187,11 @@ pub const QUERY_ENTRY_KEYS: &[&str] = &[
     "on_empty",
     "secret_columns",
     "data_tests",
+    "where",
+    "group_by",
+    "measures",
+    "sort",
+    "limit",
 ];
 /// The keys of a destination entry core reads; every other key is the plugin's.
 pub const DESTINATION_KEYS: &[&str] = &["profile", "path", "attach", "hold", "rate", "burst", "zip"];
@@ -528,6 +550,12 @@ pub struct Report {
     pub timezone: Option<String>,
     /// Whether the report declares `sets:` (a Binding per Set) or runs as a single Binding.
     pub has_sets: bool,
+    /// The reports it builds on (`extends:`), in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extends: Vec<String>,
+    /// It uses `extends:` and only overlay keys, so it adds no logic of its own.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub built_from_verified: bool,
     pub bindings: Vec<Binding>,
     /// Report-level resolution with no Set applied: the starting point for an ad hoc `--set`.
     #[serde(skip)]
@@ -585,6 +613,9 @@ pub struct QueryEntry {
     /// Resolved data checks, in declaration order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub data_tests: Vec<crate::data_tests::DataTest>,
+    /// A query an `extends:` report takes from its base: what it changes about the base's SQL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overlay: Option<crate::overlay::Overlay>,
 }
 
 fn is_true(b: &bool) -> bool {
@@ -1557,18 +1588,43 @@ impl Loader {
         // A file used through `ref()` is shared SQL, not an unmanaged report.
         referenced.extend(self.check_refs(&found.sql, &found.macros, &sql_index, &project.templates.lookups));
         let mut reports = self.merge_reports(fragments);
+        let report_schedules = self.take_report_schedules(&mut reports);
 
         let mut built = Vec::new();
+        let mut extending = Vec::new();
         for r in reports.iter_mut() {
+            if r.extends() {
+                extending.push(r);
+                continue;
+            }
             let queries = self.resolve_queries(r, &sql_index, &mut referenced);
             built.push((queries, r));
         }
         let mut resolved: Vec<Report> = Vec::new();
         for (queries, raw) in built {
-            if let Some(rep) = self.resolve_managed(raw, queries, &project, &folder_cfg, &mut used) {
+            if let Some(rep) = self.resolve_managed(raw, queries, &project, &folder_cfg, &mut used, None) {
                 resolved.push(rep);
             }
         }
+        // A report that uses `extends:` builds on reports resolved above: a base can't extend.
+        let mut extended = Vec::new();
+        let chained: BTreeSet<String> = extending.iter().map(|r| r.name.clone()).collect();
+        let files = extends::SqlFiles {
+            index: &sql_index,
+            macros: &found.macros,
+        };
+        for raw in extending {
+            let Some((queries, inherit)) = self.resolve_extends(raw, &resolved, &chained, &files, &mut used)
+            else {
+                continue;
+            };
+            if let Some(rep) =
+                self.resolve_managed(raw, queries, &project, &folder_cfg, &mut used, Some(inherit))
+            {
+                extended.push(rep);
+            }
+        }
+        resolved.extend(extended);
         let managed_names: BTreeMap<String, PathBuf> = resolved
             .iter()
             .map(|r| (r.name.clone(), r.file.clone()))
@@ -1608,7 +1664,8 @@ impl Loader {
         }
         resolved.sort_by(|a, b| a.name.cmp(&b.name));
         project.reports = resolved;
-        self.schedule_select = scope::schedule_selection(&schedule_files, self.opts.schedule.as_deref());
+        self.schedule_select = scope::schedule_selection(&schedule_files, self.opts.schedule.as_deref())
+            .or_else(|| schedules::owner(&report_schedules, self.opts.schedule.as_deref()));
         let defer_scope =
             scope::needs_parse(self.opts.select.as_deref()) || scope::schedules_need_parse(&schedule_files);
         if !defer_scope {
@@ -1652,6 +1709,7 @@ impl Loader {
         let schedule_catalog = (!unbuilt_reports.is_empty()).then(|| self.selection_catalog(&project));
         project.schedules = self.parse_schedules(
             &schedule_files,
+            report_schedules,
             schedule_catalog.as_ref().unwrap_or(&project),
             &broken_timings,
             &unbuilt_reports,

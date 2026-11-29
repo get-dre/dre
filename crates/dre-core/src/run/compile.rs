@@ -48,7 +48,7 @@ impl BindingRun<'_> {
         let queries = self.b.queries.clone();
         for (query_index, q) in queries.iter().enumerate() {
             let conn = self.connection_of(&q.query)?;
-            let renderer = self.renderer(Some(&conn))?;
+            let renderer = self.query_renderer(&conn, q)?;
             statements.extend(self.render_query(&renderer, q, query_index, &conn, &mut two_tabs)?);
         }
         self.render_destinations().map_err(|e| e.or(Code::RenderFailed))?;
@@ -110,6 +110,10 @@ impl BindingRun<'_> {
         let sql = renderer
             .render(&q.path, &src)
             .map_err(|e: RenderError| e.to_string())?;
+        let (sql, base_sql) = match q.overlay.as_ref().filter(|o| q.tab && !o.is_noop()) {
+            Some(o) => self.wrap(o, &sql, connection)?,
+            None => (sql, None),
+        };
         // The manifest's `depends_on` and the query's connection come from the parse pass, so
         // a `source()` it couldn't see would make both wrong.
         let known = self
@@ -189,9 +193,37 @@ impl BindingRun<'_> {
                 text: st.text,
                 sensitive,
                 tab: q.tab && last,
+                base_sql: if last { base_sql.clone() } else { None },
             });
         }
         Ok(out)
+    }
+
+    /// An `extends:` query's SQL: its last statement wrapped in the overlay, with the source's
+    /// identifier quote and string literals. Also returns that statement as the base wrote it.
+    fn wrap(
+        &self,
+        o: &crate::overlay::Overlay,
+        sql: &str,
+        connection: &str,
+    ) -> Result<(String, Option<String>), Fail> {
+        let pool = self.pool.clone().expect("the pool is made before rendering");
+        let backslash = pool.backslash_escapes(connection);
+        let mut parts = sqlsplit::split_with(sql, backslash);
+        let Some(last) = parts.pop() else {
+            return Ok((sql.to_string(), None));
+        };
+        let kind = pool.kind(connection)?;
+        let quote = pool
+            .connections
+            .identifier_quote(&kind)?
+            .unwrap_or_else(|| "\"".into());
+        let style =
+            crate::lookups::StringLiteral::from_describe(pool.connections.string_literal(&kind)?.as_deref())?;
+        let base = sqlsplit::strip_leading_comments(&last.text).to_string();
+        let mut out: Vec<String> = parts.into_iter().map(|p| p.text).collect();
+        out.push(o.sql(&base, &quote, style));
+        Ok((out.join(";\n"), Some(base)))
     }
 
     /// Each destination's rendered `profile`, `path` and options; `destination.*` is that

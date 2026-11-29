@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-dre-schema-version": "0.13",
+  "x-dre-schema-version": "0.14",
   "title": "DRE report",
   "type": "object",
   "description": "A report: SQL queries plus an output, in a YAML file under `reports/`.",
@@ -78,6 +78,54 @@
       "type": "string",
       "description": "The Set a plain `dre run` uses. Must be one of `sets`."
     },
+    "extends": {
+      "description": "Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `schedules`, `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md.",
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "The report to build on.",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "description": "A bundle: several reports, each with an alias. No joins across them.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "report": {
+                "type": "string",
+                "description": "The report to build on.",
+                "minLength": 1
+              },
+              "as": {
+                "type": "string",
+                "description": "The alias its queries are named with: `<as>.<query>`.",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "set": {
+                "type": "string",
+                "description": "Which of its Sets to build on. Default: its `default_set`."
+              },
+              "vars": {
+                "type": "object",
+                "description": "Vars for this report only, over the top-level `vars:`. Only vars it reads.",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "report",
+              "as"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "set": {
+      "type": "string",
+      "description": "With `extends:` naming one report: which of its Sets to build on. Default: its `default_set`."
+    },
     "vars": {
       "type": "object",
       "description": "Variables, read in SQL and YAML with `var('name')`. Values can be strings, numbers, booleans, lists or maps.",
@@ -101,6 +149,10 @@
     "sources": {
       "description": "dbt-style source declarations (see the sources schema). May be written in any project YAML file.",
       "$ref": "sources.schema.json#/properties/sources"
+    },
+    "schedules": {
+      "description": "Named schedules that run this report: each is a schedules.yml entry without `report:` or `select:` (`set:` picks one of its Sets). Names are unique across the project, schedules.yml included; a schedules.yml entry for the same report is kept beside them. Never inherited by `extends:`.",
+      "$ref": "#/$defs/SchedulesFile"
     }
   },
   "additionalProperties": false,
@@ -170,6 +222,11 @@
                     "maximum": 255
                   }
                 ]
+              },
+              "name": {
+                "type": "string",
+                "description": "With `extends:` only: the column's new name. In a report that uses `extends:`, `columns:` also picks the columns kept, in order.",
+                "minLength": 1
               }
             },
             "additionalProperties": false
@@ -295,6 +352,129 @@
             }
           },
           "additionalProperties": false
+        },
+        "where": {
+          "type": "array",
+          "description": "With `extends:` only: keep the rows where every condition holds, `{column, op, value}`; `op` is one of `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not_in` (a list), `between` (two values), `is_null`, `not_null` (no value), `contains` (a string).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "description": "A column the base query returns.",
+                "minLength": 1
+              },
+              "op": {
+                "enum": [
+                  "=",
+                  "!=",
+                  "<",
+                  "<=",
+                  ">",
+                  ">=",
+                  "in",
+                  "not_in",
+                  "between",
+                  "is_null",
+                  "not_null",
+                  "contains"
+                ],
+                "description": "How the column is compared with `value`."
+              },
+              "value": {
+                "description": "A string, number or boolean; a list for `in`, `not_in` and `between`; none for `is_null` and `not_null`."
+              }
+            },
+            "required": [
+              "column",
+              "op"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "group_by": {
+          "type": "array",
+          "description": "With `extends:` only: group the rows by these columns; every other column is dropped, except `measures`.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "measures": {
+          "type": "object",
+          "description": "With `extends:` only: aggregate columns by name: `revenue: sum` (`sum`, `count`, `min`, `max`, `avg` of the column of that name), or `{column, fn}`; `{fn: count}` counts rows.",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "enum": [
+                  "sum",
+                  "count",
+                  "min",
+                  "max",
+                  "avg"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "description": "The column to aggregate. Default: none, which `count` reads as every row.",
+                    "minLength": 1
+                  },
+                  "fn": {
+                    "enum": [
+                      "sum",
+                      "count",
+                      "min",
+                      "max",
+                      "avg"
+                    ],
+                    "description": "The aggregate function."
+                  }
+                },
+                "required": [
+                  "fn"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "sort": {
+          "type": "array",
+          "description": "With `extends:` only: the order of the rows, by column: a name, or `{column, desc: true}`.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "description": "The column to sort by.",
+                    "minLength": 1
+                  },
+                  "desc": {
+                    "type": "boolean",
+                    "description": "Largest first. Default: false."
+                  }
+                },
+                "required": [
+                  "column"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "description": "With `extends:` only: at most this many rows.",
+          "minimum": 1
         }
       },
       "required": [
@@ -861,6 +1041,117 @@
         "object",
         "enum"
       ]
+    },
+    "SchedulesFile": {
+      "title": "DRE schedules",
+      "type": "array",
+      "description": "The schedules file, `schedules.yml`: a list of named schedules.",
+      "items": {
+        "$ref": "#/$defs/schedule"
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "description": "One named schedule. DRE doesn't fire it; your orchestrator runs `dre run --schedule <name>`.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The schedule's name: letters, digits and `_`, not starting with a digit. Unique across the project.",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "report": {
+          "type": "string",
+          "description": "The report to run. Use `report` or `select`, not both."
+        },
+        "set": {
+          "type": "string",
+          "description": "The Set of `report` to run. Only with `report`."
+        },
+        "select": {
+          "type": "string",
+          "description": "A selector for the reports to run, e.g. `tag:regulatory`. Use `report` or `select`, not both."
+        },
+        "vars": {
+          "type": "object",
+          "description": "Variables for the run: above the report's own and below `--var`.",
+          "additionalProperties": true
+        },
+        "timing": {
+          "type": "string",
+          "description": "The name of a timing in `timings.yml` to fire on. Use `timing` or one of `cron`, `every`, `rrule`; with `timing`, the schedule sets none of the timing's keys (`timezone`, `starting`, `at`, `except`, `also`).",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "The timezone it fires in, and the one `run.date` and `run.now` use, an IANA name such as `Australia/Sydney`. Default: the project's `timezone:` for firing (the report's for the run), then UTC."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "`false` pauses the schedule: it keeps its name and settings but `dre schedule ls` lists no occurrences for it. Default: `true`."
+        },
+        "cron": {
+          "type": "string",
+          "description": "A cron expression (5 fields, or a macro such as `@daily`). A schedule needs exactly one of `timing`, `cron`, `every` or `rrule`."
+        },
+        "every": {
+          "type": "object",
+          "description": "Every N days, weeks or months, with exactly one unit, e.g. `{days: 3}`.",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "description": "Every this many days.",
+              "minimum": 1
+            },
+            "weeks": {
+              "type": "integer",
+              "description": "Every this many weeks.",
+              "minimum": 1
+            },
+            "months": {
+              "type": "integer",
+              "description": "Every this many months.",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 1
+        },
+        "rrule": {
+          "type": "string",
+          "description": "An iCalendar recurrence rule, e.g. `FREQ=MONTHLY;BYDAY=2TU`. Use `starting` for a rule with `INTERVAL` above 1 or `COUNT`, and `at` for its time of day."
+        },
+        "starting": {
+          "type": "string",
+          "description": "With `every` or `rrule`: the first date, `YYYY-MM-DD`. `every` needs it, and so does a rule with `INTERVAL` above 1, a `COUNT`, or a day it takes from its start.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "at": {
+          "type": "string",
+          "description": "With `every` or `rrule`: the time of day, `HH:MM` (24-hour), unless the rule sets `BYHOUR`/`BYMINUTE`. Default: 00:00.",
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "except": {
+          "type": "array",
+          "description": "Dates (`YYYY-MM-DD`, in its timezone) it doesn't fire on, e.g. holidays.",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        },
+        "also": {
+          "type": "array",
+          "description": "Extra dates (`YYYY-MM-DD`) it fires on, at its time of day in its timezone. Needs a timing that fires at one time of day.",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
     }
   },
   "patternProperties": {

@@ -119,4 +119,4 @@ and suggest where to start".
 
 ---
 
-**Previous:** [Tested examples](examples.md) · **Next:** [Connections and targets](connections.md)
+**Previous:** [Tested examples](examples.md) · **Next:** [Build on another report with extends:](extends.md)

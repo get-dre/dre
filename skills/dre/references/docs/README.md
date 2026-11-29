@@ -28,6 +28,7 @@ Queries, outputs, templates, lookups and messages.
 - [Project configuration](project-configuration.md): Share defaults, override reports and Sets, and bound template queries.
 - [Tested examples](examples.md): Complete, copyable projects with checked output: Excel, bank files, Sets, messages, SFTP, cloud storage, warehouses and password-protected statements.
 - [Moving from SAS, SSRS or Crystal](moving-from-ssrs-or-crystal.md): Migrate reporting from SAS, SSRS, Crystal or SQL with dre-port: dependency assessment, database SQL, business-rule validation and optional output parity.
+- [Build on another report with extends:](extends.md): Reuse a reviewed report's queries with extends: filter, group, pick, rename, sort and limit them, give the result its own output, and bundle several reports into one.
 
 ## Connect
 

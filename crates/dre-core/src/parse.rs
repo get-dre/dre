@@ -318,21 +318,24 @@ pub fn binding(
     }
     let inherited_failed = b.profile.is_some() && out.inherited.is_none();
     let sources = resolver(project, limited.clone());
-    let renderer = Renderer::new(RendererConfig {
-        root: project.root(),
-        project_name: project.name(),
-        templates: project.templates(),
-        context,
-        vars: vars.clone(),
-        cli_vars: inputs.cli_vars.clone(),
-        runner: None,
-        connections: None,
-        mode: Mode::Parse,
-        connection: None,
-        source_type: String::new(),
-        sources: sources.clone(),
-        process: inputs.process.clone(),
-    });
+    let make = |vars: &JsonMap<String, Json>| {
+        Renderer::new(RendererConfig {
+            root: project.root(),
+            project_name: project.name(),
+            templates: project.templates(),
+            context: context.clone(),
+            vars: vars.clone(),
+            cli_vars: inputs.cli_vars.clone(),
+            runner: None,
+            connections: None,
+            mode: Mode::Parse,
+            connection: None,
+            source_type: String::new(),
+            sources: sources.clone(),
+            process: inputs.process.clone(),
+        })
+    };
+    let renderer = make(vars);
     let renderer = match renderer {
         Ok(r) => Some(r),
         Err(e) => {
@@ -352,6 +355,32 @@ pub fn binding(
             ..Default::default()
         };
         let mut failed = inherited_failed;
+        // A bundle's query renders with its base's vars, on its base's connection.
+        let base_vars = q.overlay.as_ref().and_then(|o| o.vars.as_ref());
+        let own_renderer = match base_vars.map(|v| make(&crate::overlay::query_vars(v, &b.vars, vars))) {
+            Some(Ok(r)) => Some(r),
+            Some(Err(e)) => {
+                error(
+                    &mut out,
+                    PARSE_FAILED,
+                    e.file.clone(),
+                    e.line,
+                    format!("{ctx_name}: {}", e.message),
+                );
+                out.queries.push(pq);
+                continue;
+            }
+            None => None,
+        };
+        let inherited = match q.overlay.as_ref().and_then(|o| o.profile.as_ref()) {
+            Some(raw) => {
+                let what = format!("the connection of query `{}`'s base", q.query);
+                let p = render_profile(&mut out, &what, raw, (&report.file, None), Some(&ctx_name));
+                failed |= p.is_none();
+                p
+            }
+            None => out.inherited.clone(),
+        };
         if let Some(raw) = &q.profile {
             pq.profile = render_profile(
                 &mut out,
@@ -362,7 +391,7 @@ pub fn binding(
             );
             failed |= pq.profile.is_none();
         }
-        let Some(r) = &renderer else {
+        let Some(r) = own_renderer.as_ref().or(renderer.as_ref()) else {
             out.queries.push(pq);
             continue;
         };
@@ -440,7 +469,7 @@ pub fn binding(
                     Some(first.clone())
                 }
             }
-            None => out.inherited.clone(),
+            None => inherited,
         };
         // A profile that didn't render, or a conflict, is already the reason.
         let conflicted = out.errors.iter().any(|e| e.file == q.path);

@@ -43,6 +43,12 @@ pub struct ReportFile {
     pub sets: Option<Located<Loose<Vec<SetItem>>>>,
     /// The Set a plain `dre run` uses. Must be one of `sets`.
     pub default_set: Option<Located<Loose<String>>>,
+    /// Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `schedules`, `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md.
+    #[serde(default)]
+    #[schemars(schema_with = "extends")]
+    pub extends: Option<Located<serde_json::Value>>,
+    /// With `extends:` naming one report: which of its Sets to build on. Default: its `default_set`.
+    pub set: Option<Located<Loose<String>>>,
     /// Variables, read in SQL and YAML with `var('name')`. Values can be strings, numbers, booleans, lists or maps.
     pub vars: Option<Located<Loose<JsonMap>>>,
     /// Optional declarations for variables: type, default, allowed values, description, required, and for strings a pattern and max_length.
@@ -56,6 +62,8 @@ pub struct ReportFile {
     #[serde(default)]
     #[schemars(schema_with = "super::project::sources_ref")]
     pub sources: Option<IgnoredAny>,
+    /// Named schedules that run this report: each is a schedules.yml entry without `report:` or `select:` (`set:` picks one of its Sets). Names are unique across the project, schedules.yml included; a schedules.yml entry for the same report is kept beside them. Never inherited by `extends:`.
+    pub schedules: Option<Located<Loose<super::schedule::SchedulesFile>>>,
     /// Removed: schedules live in schedules.yml. Read only to say so.
     #[schemars(skip)]
     pub schedule: Option<Located<IgnoredAny>>,
@@ -101,9 +109,114 @@ pub struct QueryEntry {
     #[serde(default)]
     #[schemars(schema_with = "sheet_style")]
     pub style: Option<serde_json::Value>,
+    /// With `extends:` only: keep the rows where every condition holds, `{column, op, value}`; `op` is one of `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not_in` (a list), `between` (two values), `is_null`, `not_null` (no value), `contains` (a string).
+    #[serde(default, rename = "where")]
+    #[schemars(schema_with = "overlay_where")]
+    pub filters: Option<serde_json::Value>,
+    /// With `extends:` only: group the rows by these columns; every other column is dropped, except `measures`.
+    #[serde(default)]
+    #[schemars(schema_with = "names")]
+    pub group_by: Option<serde_json::Value>,
+    /// With `extends:` only: aggregate columns by name: `revenue: sum` (`sum`, `count`, `min`, `max`, `avg` of the column of that name), or `{column, fn}`; `{fn: count}` counts rows.
+    #[serde(default)]
+    #[schemars(schema_with = "measures")]
+    pub measures: Option<serde_json::Value>,
+    /// With `extends:` only: the order of the rows, by column: a name, or `{column, desc: true}`.
+    #[serde(default)]
+    #[schemars(schema_with = "sort")]
+    pub sort: Option<serde_json::Value>,
+    /// With `extends:` only: at most this many rows.
+    #[serde(default)]
+    #[schemars(schema_with = "limit")]
+    pub limit: Option<serde_json::Value>,
     #[serde(rename = "$unknown", default)]
     #[schemars(skip)]
     pub unknown: UnknownKeys,
+}
+
+fn extends(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "oneOf": [
+            {"type": "string", "minLength": 1, "description": "The report to build on."},
+            {
+                "type": "array",
+                "minItems": 1,
+                "description": "A bundle: several reports, each with an alias. No joins across them.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "report": {"type": "string", "minLength": 1, "description": "The report to build on."},
+                        "as": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The alias its queries are named with: `<as>.<query>`."},
+                        "set": {"type": "string", "description": "Which of its Sets to build on. Default: its `default_set`."},
+                        "vars": {"type": "object", "additionalProperties": true, "description": "Vars for this report only, over the top-level `vars:`. Only vars it reads."}
+                    },
+                    "required": ["report", "as"],
+                    "additionalProperties": false
+                }
+            }
+        ]
+    })
+}
+
+fn overlay_where(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "column": {"type": "string", "minLength": 1, "description": "A column the base query returns."},
+                "op": {"enum": ["=", "!=", "<", "<=", ">", ">=", "in", "not_in", "between", "is_null", "not_null", "contains"], "description": "How the column is compared with `value`."},
+                "value": {"description": "A string, number or boolean; a list for `in`, `not_in` and `between`; none for `is_null` and `not_null`."}
+            },
+            "required": ["column", "op"],
+            "additionalProperties": false
+        }
+    })
+}
+
+fn names(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({"type": "array", "items": {"type": "string", "minLength": 1}})
+}
+
+fn measures(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "object",
+        "additionalProperties": {
+            "oneOf": [
+                {"enum": ["sum", "count", "min", "max", "avg"]},
+                {
+                    "type": "object",
+                    "properties": {
+                        "column": {"type": "string", "minLength": 1, "description": "The column to aggregate. Default: none, which `count` reads as every row."},
+                        "fn": {"enum": ["sum", "count", "min", "max", "avg"], "description": "The aggregate function."}
+                    },
+                    "required": ["fn"],
+                    "additionalProperties": false
+                }
+            ]
+        }
+    })
+}
+
+fn sort(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "array",
+        "items": {
+            "oneOf": [
+                {"type": "string", "minLength": 1},
+                {
+                    "type": "object",
+                    "properties": {"column": {"type": "string", "minLength": 1, "description": "The column to sort by."}, "desc": {"type": "boolean", "description": "Largest first. Default: false."}},
+                    "required": ["column"],
+                    "additionalProperties": false
+                }
+            ]
+        }
+    })
+}
+
+fn limit(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({"type": "integer", "minimum": 1})
 }
 
 fn sheet_style(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
@@ -139,7 +252,8 @@ fn columns(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
                 "formula": {"type": "string", "description": "An Excel formula for each row of this column; `{name}` stands for that column's cell on the same row, e.g. `=ROUND({qty}*{unit_price},2)`. The SQL selects a placeholder column where the formula goes."},
                 "total": {"type": "string", "description": "Puts a total under the column: one of `sum`, `count`, `average`, `min`, `max`, or a formula such as `=SUM({net:*})`."},
                 "style": {"type": "object", "description": "How the column's data cells look: `bold`, `italic`, `underline`, `font` (`{name, size}`), `font_color`, `fill` (`\"#RRGGBB\"`), `align` (`left`, `center`, `right`), `border` (`none`, `thin`, `medium`). Over the tab's and output's `style`."},
-                "width": {"oneOf": [{"const": "auto"}, {"type": "number", "exclusiveMinimum": 0, "maximum": 255}], "description": "The column's width: `auto` (sized from its content, at most 60 characters) or a number of characters. Over the tab's and output's `autofit`."}
+                "width": {"oneOf": [{"const": "auto"}, {"type": "number", "exclusiveMinimum": 0, "maximum": 255}], "description": "The column's width: `auto` (sized from its content, at most 60 characters) or a number of characters. Over the tab's and output's `autofit`."},
+                "name": {"type": "string", "minLength": 1, "description": "With `extends:` only: the column's new name. In a report that uses `extends:`, `columns:` also picks the columns kept, in order."}
             },
             "additionalProperties": false
         },
