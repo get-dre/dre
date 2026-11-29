@@ -393,7 +393,8 @@ fn is_alias(s: &str) -> bool {
 }
 
 /// Whether a `queries:` entry uses a key outside the overlay list, which makes the report custom
-/// rather than built from verified: layout keys, data tests, or a column formula.
+/// rather than built from verified: data tests or a column formula. Layout keys (anchor, style,
+/// ...) only shape the result, as `output:` does.
 fn uses_custom_keys(item: &QueryItem) -> bool {
     let Loose::Ok(de::OneOf::B(m)) = &item.value else {
         return false;
@@ -403,14 +404,7 @@ fn uses_custom_keys(item: &QueryItem) -> bool {
         .as_ref()
         .and_then(Json::as_object)
         .is_some_and(|c| c.values().any(|v| v.get("formula").is_some()));
-    formula
-        || m.anchor.is_some()
-        || m.header.is_some()
-        || m.autofit.is_some()
-        || m.style.is_some()
-        || m.on_empty.is_some()
-        || m.secret_columns.is_some()
-        || m.data_tests.is_some()
+    formula || m.data_tests.is_some()
 }
 
 /// A base query with the report's own entry `own` over it.
@@ -432,7 +426,7 @@ fn merge(own: QueryEntry, from: &QueryEntry, b: &Base, bundle: bool) -> QueryEnt
         .tab_name
         .or_else(|| from.tab_name.clone())
         .or_else(|| (bundle && from.tab).then(|| from.query.clone()));
-    let columns = columns(&overlay, &own.columns, &from.columns);
+    let columns = merged_columns(&overlay, &own.columns, &from.columns);
     let mut secret_columns = from.secret_columns.clone();
     secret_columns.extend(
         own.secret_columns
@@ -460,7 +454,7 @@ fn merge(own: QueryEntry, from: &QueryEntry, b: &Base, bundle: bool) -> QueryEnt
 
 /// The result's column settings: the base's for each column kept, under the report's own, keyed
 /// by the column's name in the result.
-fn columns(
+fn merged_columns(
     o: &Overlay,
     own: &BTreeMap<String, ColumnOptions>,
     base: &BTreeMap<String, ColumnOptions>,
@@ -481,12 +475,8 @@ fn columns(
             .iter()
             .map(|p| (p.column.clone(), p.output().to_string()))
             .collect()
-    } else if !o.group_by.is_empty() || !o.measures.is_empty() {
-        o.group_by
-            .iter()
-            .chain(o.measures.iter().map(|m| &m.name))
-            .map(|c| (c.clone(), c.clone()))
-            .collect()
+    } else if let Some(cols) = o.grouped_columns() {
+        cols.into_iter().map(|c| (c.to_string(), c.to_string())).collect()
     } else {
         base.keys()
             .chain(own.keys())

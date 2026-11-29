@@ -241,3 +241,31 @@ fn the_base_setup_queries_still_run_first() {
     p.dre("run", &["mine"]).ok();
     assert_eq!(p.read("target/run/mine/default/mine.csv"), "n\r\n4\r\n3\r\n");
 }
+
+#[test]
+fn every_kind_of_condition_and_aggregate_runs_on_duckdb() {
+    let p = with(
+        "extends: month_end\n\
+         queries:\n\
+         \x20 - query: sales\n\
+         \x20   where:\n\
+         \x20     - {column: region, op: not_in, value: [APAC]}\n\
+         \x20     - {column: region, op: '!=', value: \"it's\"}\n\
+         \x20     - {column: revenue, op: '>', value: 3}\n\
+         \x20     - {column: revenue, op: '<=', value: 10.5}\n\
+         \x20     - {column: invoice_id, op: not_null}\n\
+         \x20     - {column: entity, op: contains, value: '1'}\n\
+         \x20   group_by: [entity]\n\
+         \x20   measures:\n\
+         \x20     lo: {column: revenue, fn: min}\n\
+         \x20     hi: {column: revenue, fn: max}\n\
+         \x20     mean: {column: revenue, fn: avg}\n\
+         \x20     rows: {fn: count}\n\
+         output: {format: csv}\n",
+    );
+    p.dre("run", &["mine"]).ok();
+    assert_eq!(
+        p.read("target/run/mine/default/mine.csv"),
+        "entity,lo,hi,mean,rows\r\ne1,4.5,10.5,7.5,2\r\n"
+    );
+}

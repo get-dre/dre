@@ -10,9 +10,6 @@ use serde_json::{Map as JsonMap, Value as Json};
 
 use crate::lookups::{Cell, StringLiteral};
 
-/// The keys of a `queries:` entry that only an `extends:` report takes.
-pub const OVERLAY_KEYS: &[&str] = &["where", "group_by", "measures", "sort", "limit"];
-
 /// An overlay on one base query, parsed from its `queries:` entry.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Overlay {
@@ -253,7 +250,7 @@ impl Overlay {
 
     /// The columns the filter and grouping stage returns, when the overlay decides them: the
     /// `group_by` columns, then the measures. `None`: the base query's.
-    fn grouped_columns(&self) -> Option<Vec<&str>> {
+    pub(crate) fn grouped_columns(&self) -> Option<Vec<&str>> {
         self.grouped().then(|| {
             self.group_by
                 .iter()
@@ -279,6 +276,13 @@ impl Overlay {
                         "column `{c}` isn't one the grouping returns ({}): with `group_by` or `measures`, other columns are dropped",
                         cols.join(", ")
                     ));
+                }
+            }
+        }
+        if let Some(cols) = self.grouped_columns() {
+            for (i, c) in cols.iter().enumerate() {
+                if cols[..i].contains(c) {
+                    errors.push(format!("`group_by` and `measures` name `{c}` twice"));
                 }
             }
         }
@@ -641,6 +645,12 @@ mod tests {
         ] {
             assert!(all.contains(want), "missing {want:?} in {all}");
         }
+    }
+
+    #[test]
+    fn a_measure_named_like_a_group_column_is_an_error() {
+        let errors = overlay(json!({"group_by": ["a"], "measures": {"a": "sum"}})).unwrap_err();
+        assert_eq!(errors, vec!["`group_by` and `measures` name `a` twice"]);
     }
 
     #[test]
