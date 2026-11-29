@@ -15,7 +15,7 @@ import sys
 REPO = "get-dre/dre"
 DESC = "Declarative Reporting Engine: SQL in, formatted files out"
 HOMEPAGE = f"https://github.com/{REPO}"
-LICENSE = "GPL-3.0-only"
+LICENSE = "Apache-2.0"
 
 
 def sums(path):

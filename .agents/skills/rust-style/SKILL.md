@@ -1,7 +1,7 @@
 ---
 name: rust-style
 description: Check or write DRE's Rust code against the Google Rust style guide, with DRE's own rules where they differ. Sorts each rule into must fix, tidy-up or optional, maps the rules that clippy can find to lints, and gives an audit command for a crate, a diff or the whole workspace. Use when writing or reviewing Rust in this repository, when asked about Rust style, idioms, unwrap, clone, imports, panics or unsafe, or when asked to audit the codebase for style.
-license: GPL-3.0-only
+license: Apache-2.0
 metadata:
   source: "Google Rust style guide, https://google.github.io/styleguide/rustguide.html (CC BY 3.0), adapted for DRE"
 ---

@@ -196,7 +196,7 @@ python3 package.py --output /tmp/overdue-loans.tar.gz
 ```
 
 The deterministic archive and adjacent SHA-256 file include both complete projects, template
-files, inputs, independent expectations, tools, GPL licence and [unexecuted SAS reference](reference.sas).
+files, inputs, independent expectations, tools, licence and [unexecuted SAS reference](reference.sas).
 The archive contains no Java runtime, vendor driver, output, lockfile or credential file.
 Extract it into an empty directory, then follow this README; no repository checkout is needed.
 The integration test runs the extracted download, not a special database-only imitation.

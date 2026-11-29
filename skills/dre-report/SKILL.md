@@ -1,7 +1,7 @@
 ---
 name: dre-report
 description: Create or change a DRE report, guided - SQL and YAML, tabs, variables and Sets, formats (xlsx, csv, fixed-width, parquet, PDF and HTML documents), one copy per member or client (for_each), no-data rules (on_empty), data tests, destinations (cloud storage, SFTP, FTP, email, Slack, Teams, Google Chat) with rates and holds, headline messages, Slack Block Kit components, and schedules. Use when the user wants a new report, a PDF statement, a file per client, to add a tab, format, test, destination or recipient, or to schedule a report ("every 2nd Tuesday at 7"), in a dre project. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
-license: GPL-3.0-only
+license: Apache-2.0
 metadata:
   version: "5.5.0"
   dre: ">=0.9.0, <0.14.0"

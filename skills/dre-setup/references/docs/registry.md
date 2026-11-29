@@ -43,7 +43,7 @@ for an exact one), in `~/.dre/extensions/<name>/<version>/`; a `current` pointer
 installed version. Every install asks first, showing the licence the registry names, or takes
 `--accept-proprietary`. The artifact must come over `https`, match its SHA-256 checksum and
 carry a minisign signature from the key built into `dre`; anything else is refused.
-Installation does not make an extension's source part of the GPL engine.
+An installed extension keeps its own licence; installing it doesn't change it.
 
 `dre mcp` forwards arguments to the `dre-mcp` companion, preserving its exit status.
 `DRE_MCP_BIN` can point to a local build for testing. A missing companion produces installation
