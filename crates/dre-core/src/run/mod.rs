@@ -537,6 +537,9 @@ struct Statement {
     /// Whether this statement's result is its query's tab: the file's last statement, when the
     /// query has `tab: true`.
     tab: bool,
+    /// The base query an `extends:` overlay wraps this statement around, so the columns it
+    /// reads are checked before it runs.
+    base_sql: Option<String>,
 }
 
 struct BindingRun<'a> {
@@ -577,7 +580,8 @@ struct BindingRun<'a> {
     /// The Binding's connections and their sessions.
     pool: Option<Arc<Pool>>,
     /// One renderer per connection (`None`: the inherited one, for paths and template values).
-    renderers: BTreeMap<Option<String>, Arc<Renderer>>,
+    /// By connection, and for a bundle's query its vars (as JSON text).
+    renderers: BTreeMap<(Option<String>, Option<String>), Arc<Renderer>>,
     started: Instant,
     started_at: chrono::DateTime<chrono::Utc>,
     produced: Vec<Produced>,

@@ -232,4 +232,4 @@ See [Templates](templates.md). Secret fields stay unreadable everywhere.
 
 ---
 
-**Previous:** [Moving from SAS, SSRS or Crystal](moving-from-ssrs-or-crystal.md) · **Next:** [Sources](sources.md)
+**Previous:** [Build on another report with extends:](extends.md) · **Next:** [Sources](sources.md)

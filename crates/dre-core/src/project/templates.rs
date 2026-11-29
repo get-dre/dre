@@ -231,7 +231,12 @@ impl Loader {
 
                     let Some(file) = read(&q.path) else { continue };
                     let first = checked.insert(q.path.clone());
-                    self.check_vars(&q.path, &file.1, 0, &b.vars, &cli, &ctx);
+                    let vars = q
+                        .overlay
+                        .as_ref()
+                        .and_then(|o| o.vars.as_ref())
+                        .unwrap_or(&b.vars);
+                    self.check_vars(&q.path, &file.1, 0, vars, &cli, &ctx);
                     if first {
                         self.check_template_text(&q.path, &file.0, &file.1, 0, None);
                     }

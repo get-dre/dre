@@ -3,8 +3,8 @@ name: dre-setup
 description: Set up DRE step by step - pick and install the database plugin (DuckDB, Postgres, Databricks, Snowflake, BigQuery, ClickHouse), write the connection profile in ~/.dre/profiles.yml with a safe sign-in, add destinations, create a starter project with `dre new` and check it with `dre validate`. Use when the user wants to connect dre to a database, add or change a profile, set up dev and prod environments, or start a DRE project. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
 license: Apache-2.0
 metadata:
-  version: "5.5.0"
-  dre: ">=0.9.0, <0.14.0"
+  version: "5.6.0"
+  dre: ">=0.9.0, <0.15.0"
 ---
 
 # Set up a DRE connection and project

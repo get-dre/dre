@@ -154,8 +154,11 @@ pub struct ManifestReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_set: Option<String>,
     pub queries: Vec<ManifestQuery>,
-    /// Every source any of the report's Bindings reads, `source.table`.
+    /// Every source any of the report's Bindings reads, `source.table`, and the reports it extends.
     pub depends_on: DependsOn,
+    /// Present (true) when the report uses `extends:` and only overlay keys, so it adds no logic of its own: DRE Cloud can run it as verified.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub built_from_verified: bool,
     /// Over the defining file, every query file and any template.
     #[schemars(schema_with = "sha256")]
     pub checksum: String,
@@ -170,6 +173,9 @@ pub struct ManifestReport {
 pub struct DependsOn {
     /// `source.table` of every `source()` used, in order of first use.
     pub sources: Vec<String>,
+    /// On a report: the reports it builds on with `extends:`, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reports: Vec<String>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -460,7 +466,11 @@ fn report(project: &Project, r: &Report, bindings: &[&Binding], errors: Option<&
         timezone: r.timezone.clone(),
         default_set: r.default_set.clone(),
         queries: r.queries.iter().map(|q| query(q, None)).collect(),
-        depends_on: DependsOn { sources: used },
+        depends_on: DependsOn {
+            sources: used,
+            reports: r.extends.clone(),
+        },
+        built_from_verified: r.built_from_verified,
         checksum: report_checksum(project, r),
         valid: errors.is_empty(),
         errors: (!errors.is_empty()).then_some(errors),
@@ -477,6 +487,7 @@ fn query(q: &QueryEntry, parsed: Option<&crate::parse::ParsedQuery>) -> Manifest
         connection: parsed.map(|p| p.connection.clone()),
         depends_on: parsed.map(|p| DependsOn {
             sources: p.sources.clone(),
+            reports: Vec::new(),
         }),
         tab: q.tab,
         data_tests: q.data_tests.clone(),

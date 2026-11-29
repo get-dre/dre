@@ -90,8 +90,16 @@ impl Loader {
                     locale,
                     sets,
                     schedule,
+                    extends,
+                    set,
                     unknown: _,
                 } = f.typed;
+                if owns("extends") {
+                    typed.extends = extends;
+                }
+                if owns("set") {
+                    typed.set = set;
+                }
                 if owns("description") {
                     typed.description = description;
                 }
@@ -176,7 +184,7 @@ impl Loader {
         }
         let mut out = Vec::new();
         for item in items {
-            if let Some(e) = self.query_entry(&r.name, item, &file, index) {
+            if let Some(e) = self.query_entry(&r.name, item, &file, Some(index)) {
                 referenced.insert(e.query.clone());
                 out.push(e);
             } else if let Some(n) = query_item_name(item) {
@@ -186,12 +194,14 @@ impl Loader {
         out
     }
 
-    fn query_entry(
+    /// One `queries:` entry. `index` finds its `.sql` file; `None` for a report that uses
+    /// `extends:`, whose entries name the base's queries and may carry overlay keys.
+    pub(super) fn query_entry(
         &mut self,
         report: &str,
         item: &QueryItem,
         file: &Path,
-        index: &BTreeMap<String, Vec<PathBuf>>,
+        index: Option<&BTreeMap<String, Vec<PathBuf>>>,
     ) -> Option<QueryEntry> {
         let file = Some(file.to_path_buf());
         let line = item.line();
@@ -244,6 +254,7 @@ impl Loader {
             on_empty: None,
             secret_columns: Vec::new(),
             data_tests: Vec::new(),
+            overlay: None,
         };
         if let Some(m) = m {
             for k in &m.unknown.0 {
@@ -263,6 +274,52 @@ impl Loader {
                     line,
                     format!("report `{report}`: `profile` of `{name}` must be a connection name"),
                 ),
+            }
+            let overlay_keys = [
+                ("where", m.filters.is_some()),
+                ("group_by", m.group_by.is_some()),
+                ("measures", m.measures.is_some()),
+                ("sort", m.sort.is_some()),
+                ("limit", m.limit.is_some()),
+            ];
+            if index.is_some() {
+                for (k, _) in overlay_keys.iter().filter(|(_, set)| *set) {
+                    self.diags.error(
+                        Code::InvalidField,
+                        file.clone(),
+                        line,
+                        format!("report `{report}`: `{k}` of query `{name}` only works in a report that uses `extends:`"),
+                    );
+                }
+            } else {
+                for (k, set) in [("profile", m.profile.is_some()), ("tab", m.tab.is_some())] {
+                    if set {
+                        self.diags.error(
+                            Code::InvalidField,
+                            file.clone(),
+                            line,
+                            format!("report `{report}`: query `{name}`: `{k}` can't be used with `extends:`; the base decides it"),
+                        );
+                    }
+                }
+                let mut o = crate::overlay::Overlay::default();
+                let written = crate::overlay::Written {
+                    filters: m.filters.as_ref(),
+                    group_by: m.group_by.as_ref(),
+                    measures: m.measures.as_ref(),
+                    columns: m.columns.as_ref(),
+                    sort: m.sort.as_ref(),
+                    limit: m.limit.as_ref(),
+                };
+                for err in o.read(&written) {
+                    self.diags.error(
+                        Code::InvalidField,
+                        file.clone(),
+                        line,
+                        format!("report `{report}`: query `{name}`: {err}"),
+                    );
+                }
+                e.overlay = Some(o);
             }
             if let Some(tests) = &m.data_tests {
                 match tests {
@@ -386,7 +443,22 @@ impl Loader {
                 e.style = Some(style);
             }
             if let Some(c) = &m.columns {
-                let (columns, errs) = dre_protocol::options::parse_columns(c);
+                // An overlay's `name:` renames the column; the rest is the usual column settings.
+                let c = match (index, c) {
+                    (None, Json::Object(cols)) => Json::Object(
+                        cols.iter()
+                            .map(|(k, v)| {
+                                let mut v = v.clone();
+                                if let Some(o) = v.as_object_mut() {
+                                    o.remove("name");
+                                }
+                                (k.clone(), v)
+                            })
+                            .collect(),
+                    ),
+                    _ => c.clone(),
+                };
+                let (columns, errs) = dre_protocol::options::parse_columns(&c);
                 for err in errs {
                     self.diags.error(
                         Code::InvalidField,
@@ -398,6 +470,10 @@ impl Loader {
                 e.columns = columns;
             }
         }
+        let Some(index) = index else {
+            // An `extends:` query: its file is the base's.
+            return Some(e);
+        };
         match index.get(&name) {
             Some(paths) => {
                 e.path = paths[0].clone();
@@ -422,6 +498,7 @@ impl Loader {
         project: &Project,
         folders: &BTreeMap<Vec<String>, FolderCfg>,
         used: &mut Usage,
+        inherit: Option<Inherit>,
     ) -> Option<Report> {
         let name = r.name.clone();
         let layers = folder_layers(folders, &r.folder);
@@ -575,15 +652,22 @@ impl Loader {
         } else {
             inherited_profile_at(&layers, project)
         };
-        let base_profile = report_profile
+        let mut base_profile = report_profile
             .or(folder_profile)
             .or(project.default_profile.clone());
+        let mut profile_at = profile_at;
 
         let mut vars = project.vars.clone();
         for l in &layers {
             if let Some(v) = &l.vars {
                 vars.extend(v.clone());
             }
+        }
+        // A report that uses `extends:` runs on its base's connection and vars.
+        if let Some(one) = inherit.as_ref().and_then(|i| i.one.as_ref()) {
+            vars = one.vars.clone();
+            base_profile = one.profile.clone();
+            profile_at = one.profile_at.clone();
         }
         if let Some(v) = &typed.vars {
             match &v.value {
@@ -691,6 +775,8 @@ impl Loader {
             default_set,
             timezone,
             has_sets,
+            extends: inherit.as_ref().map(|i| i.extends.clone()).unwrap_or_default(),
+            built_from_verified: inherit.is_some_and(|i| i.built_from_verified),
             bindings,
             base: report_base,
         })
@@ -814,6 +900,7 @@ impl Loader {
             on_empty: None,
             secret_columns: Vec::new(),
             data_tests: Vec::new(),
+            overlay: None,
         };
         let base = BindingBase {
             profile: profile.clone(),
@@ -848,6 +935,8 @@ impl Loader {
                 .find_map(|l| l.timezone.clone())
                 .or_else(|| project.timezone.clone()),
             has_sets: false,
+            extends: Vec::new(),
+            built_from_verified: false,
             base: b.clone(),
             bindings: vec![b],
         }
@@ -881,15 +970,37 @@ impl Loader {
 }
 
 pub(super) struct RawReport {
-    name: String,
-    file: Rc<YamlFile>,
+    pub(super) name: String,
+    pub(super) file: Rc<YamlFile>,
     folder: Vec<String>,
     /// The fragment each key is declared in.
-    keys: BTreeMap<String, Rc<YamlFile>>,
+    pub(super) keys: BTreeMap<String, Rc<YamlFile>>,
     /// The line of each key, in its fragment.
-    lines: BTreeMap<String, Option<usize>>,
+    pub(super) lines: BTreeMap<String, Option<usize>>,
     /// The typed keys, each from the fragment that declares it.
-    typed: ReportFile,
+    pub(super) typed: ReportFile,
+}
+
+impl RawReport {
+    /// Whether it builds on other reports (`extends:`).
+    pub(super) fn extends(&self) -> bool {
+        self.typed.extends.is_some()
+    }
+}
+
+/// What a report that uses `extends:` takes from its bases, beside its queries.
+pub(super) struct Inherit {
+    /// A single base's connection and vars. `None` for a bundle, whose queries carry their own.
+    pub(super) one: Option<OneBase>,
+    pub(super) extends: Vec<String>,
+    pub(super) built_from_verified: bool,
+}
+
+/// The Binding of the one report an `extends:` report builds on.
+pub(super) struct OneBase {
+    pub(super) vars: JsonMap<String, Json>,
+    pub(super) profile: Option<String>,
+    pub(super) profile_at: Option<ProfileAt>,
 }
 
 pub(super) struct BindingBase {

@@ -175,8 +175,12 @@
           }
         },
         "depends_on": {
-          "description": "Every source any of the report's Bindings reads, `source.table`.",
+          "description": "Every source any of the report's Bindings reads, `source.table`, and the reports it extends.",
           "$ref": "#/$defs/DependsOn"
+        },
+        "built_from_verified": {
+          "type": "boolean",
+          "description": "Present (true) when the report uses `extends:` and only overlay keys, so it adds no logic of its own: DRE Cloud can run it as verified."
         },
         "checksum": {
           "type": "string",
@@ -383,6 +387,13 @@
         "sources": {
           "type": "array",
           "description": "`source.table` of every `source()` used, in order of first use.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reports": {
+          "type": "array",
+          "description": "On a report: the reports it builds on with `extends:`, in order.",
           "items": {
             "type": "string"
           }

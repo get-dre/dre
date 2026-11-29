@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use serde_json::Value as Json;
+use serde_json::{Map as JsonMap, Value as Json};
 
 use super::mode::{Deliver, Source, Stages};
 use super::session::{Pool, PoolRunner, ProfileConnections};
@@ -16,7 +16,7 @@ use super::{
 use crate::codes::Code;
 use crate::context::Context;
 use crate::engine::{CancelReason, Events, Level, RunEvent, RunStore};
-use crate::project::Project;
+use crate::project::{Project, QueryEntry};
 use crate::render::{Mode as RenderMode, Renderer, RendererConfig};
 
 impl<'a> BindingRun<'a> {
@@ -130,14 +130,35 @@ impl<'a> BindingRun<'a> {
     /// The renderer for SQL on `connection` (`None`: the inherited connection, for output paths
     /// and template values), made on first use.
     pub(super) fn renderer(&mut self, connection: Option<&str>) -> Result<Arc<Renderer>, Fail> {
-        let key = connection.map(str::to_string);
+        self.renderer_with(connection, None)
+    }
+
+    /// The renderer for query `q`'s SQL on `connection`: a bundle's query renders with its
+    /// base's vars.
+    pub(super) fn query_renderer(&mut self, connection: &str, q: &QueryEntry) -> Result<Arc<Renderer>, Fail> {
+        let vars = q.overlay.as_ref().and_then(|o| o.vars.as_ref());
+        let vars = vars.map(|v| crate::overlay::query_vars(v, &self.b.vars, &self.vars));
+        self.renderer_with(Some(connection), vars)
+    }
+
+    fn renderer_with(
+        &mut self,
+        connection: Option<&str>,
+        vars: Option<JsonMap<String, Json>>,
+    ) -> Result<Arc<Renderer>, Fail> {
+        let key = (
+            connection.map(str::to_string),
+            vars.as_ref().map(|v| Json::Object(v.clone()).to_string()),
+        );
         if let Some(r) = self.renderers.get(&key) {
             return Ok(r.clone());
         }
+        let key_connection = key.0.clone();
+        let vars = vars.unwrap_or_else(|| self.vars.clone());
         let pool = self.pool.clone().expect("the pool is made before rendering");
         // Outside query SQL, `connection.*` and `run_query()` mean the inherited connection.
-        let name = key.clone().or_else(|| self.parsed.inherited.clone());
-        let source_type = match (&key, &name) {
+        let name = key_connection.clone().or_else(|| self.parsed.inherited.clone());
+        let source_type = match (&key_connection, &name) {
             (Some(n), _) => pool.kind(n)?,
             // The inherited connection's type matters only if something uses it.
             (None, Some(n)) => pool.kind(n).unwrap_or_default(),
@@ -146,7 +167,7 @@ impl<'a> BindingRun<'a> {
         let context = self.run_context();
         let limited = Arc::new(crate::render::Limited::new(
             context.clone(),
-            self.vars.clone(),
+            vars.clone(),
             self.opts.vars.clone(),
             &self.ctx,
         ));
@@ -155,7 +176,7 @@ impl<'a> BindingRun<'a> {
             project_name: self.project.name(),
             templates: self.project.templates(),
             context,
-            vars: self.vars.clone(),
+            vars,
             cli_vars: self.opts.vars.clone(),
             runner: Some(Arc::new(PoolRunner {
                 pool: pool.clone(),

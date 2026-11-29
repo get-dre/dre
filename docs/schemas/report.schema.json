@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-dre-schema-version": "0.13",
+  "x-dre-schema-version": "0.14",
   "title": "DRE report",
   "type": "object",
   "description": "A report: SQL queries plus an output, in a YAML file under `reports/`.",
@@ -77,6 +77,54 @@
     "default_set": {
       "type": "string",
       "description": "The Set a plain `dre run` uses. Must be one of `sets`."
+    },
+    "extends": {
+      "description": "Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md.",
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "The report to build on.",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "description": "A bundle: several reports, each with an alias. No joins across them.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "report": {
+                "type": "string",
+                "description": "The report to build on.",
+                "minLength": 1
+              },
+              "as": {
+                "type": "string",
+                "description": "The alias its queries are named with: `<as>.<query>`.",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "set": {
+                "type": "string",
+                "description": "Which of its Sets to build on. Default: its `default_set`."
+              },
+              "vars": {
+                "type": "object",
+                "description": "Vars for this report only, over the top-level `vars:`. Only vars it reads.",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "report",
+              "as"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "set": {
+      "type": "string",
+      "description": "With `extends:` naming one report: which of its Sets to build on. Default: its `default_set`."
     },
     "vars": {
       "type": "object",
@@ -170,6 +218,11 @@
                     "maximum": 255
                   }
                 ]
+              },
+              "name": {
+                "type": "string",
+                "description": "With `extends:` only: the column's new name. In a report that uses `extends:`, `columns:` also picks the columns kept, in order.",
+                "minLength": 1
               }
             },
             "additionalProperties": false
@@ -295,6 +348,129 @@
             }
           },
           "additionalProperties": false
+        },
+        "where": {
+          "type": "array",
+          "description": "With `extends:` only: keep the rows where every condition holds, `{column, op, value}`; `op` is one of `=`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `not_in` (a list), `between` (two values), `is_null`, `not_null` (no value), `contains` (a string).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "description": "A column the base query returns.",
+                "minLength": 1
+              },
+              "op": {
+                "enum": [
+                  "=",
+                  "!=",
+                  "<",
+                  "<=",
+                  ">",
+                  ">=",
+                  "in",
+                  "not_in",
+                  "between",
+                  "is_null",
+                  "not_null",
+                  "contains"
+                ],
+                "description": "How the column is compared with `value`."
+              },
+              "value": {
+                "description": "A string, number or boolean; a list for `in`, `not_in` and `between`; none for `is_null` and `not_null`."
+              }
+            },
+            "required": [
+              "column",
+              "op"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "group_by": {
+          "type": "array",
+          "description": "With `extends:` only: group the rows by these columns; every other column is dropped, except `measures`.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "measures": {
+          "type": "object",
+          "description": "With `extends:` only: aggregate columns by name: `revenue: sum` (`sum`, `count`, `min`, `max`, `avg` of the column of that name), or `{column, fn}`; `{fn: count}` counts rows.",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "enum": [
+                  "sum",
+                  "count",
+                  "min",
+                  "max",
+                  "avg"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "description": "The column to aggregate. Default: none, which `count` reads as every row.",
+                    "minLength": 1
+                  },
+                  "fn": {
+                    "enum": [
+                      "sum",
+                      "count",
+                      "min",
+                      "max",
+                      "avg"
+                    ],
+                    "description": "The aggregate function."
+                  }
+                },
+                "required": [
+                  "fn"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "sort": {
+          "type": "array",
+          "description": "With `extends:` only: the order of the rows, by column: a name, or `{column, desc: true}`.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "description": "The column to sort by.",
+                    "minLength": 1
+                  },
+                  "desc": {
+                    "type": "boolean",
+                    "description": "Largest first. Default: false."
+                  }
+                },
+                "required": [
+                  "column"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "description": "With `extends:` only: at most this many rows.",
+          "minimum": 1
         }
       },
       "required": [

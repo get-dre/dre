@@ -662,7 +662,7 @@ impl Table {
     }
 }
 
-fn literal(c: &Cell, style: StringLiteral) -> String {
+pub(crate) fn literal(c: &Cell, style: StringLiteral) -> String {
     match c {
         Cell::Null => "NULL".into(),
         Cell::Text(s) => text_literal(s, style),

@@ -284,6 +284,21 @@ codes! {
     UnknownQuery = "unknown-query", Config,
         "A query name doesn't match a .sql file or one of the report's queries.",
         "The name in `queries:` (or a Set's `exclude:`/`queries:`, an output's `queries:`, `tab_names:`) doesn't match a `.sql` file under `reports/`, or isn't one of the report's queries. Check the spelling.";
+    UnknownReport = "unknown-report", Config,
+        "`extends:` names a report that doesn't exist.",
+        "A report that uses `extends:` builds on another report of the project, by its name. Check the spelling.";
+    ExtendsChain = "extends-chain", Config,
+        "`extends:` names a report that itself uses `extends:`.",
+        "A report can build on a report that has its own queries, never on one that uses `extends:`: there are no chains. Build on the report it extends, or copy it.";
+    UnreadVar = "unread-var", Config,
+        "A report that uses `extends:` sets a var its base doesn't read.",
+        "Beside `extends:`, `vars:` may only set vars the base reads: one in its `vars:`, `var_schema:` or the project's, or one its SQL reads with `var('name')`. Check the spelling, or remove it.";
+    MissingOutput = "missing-output", Config,
+        "A report that uses `extends:` has no `output:`.",
+        "`extends:` never takes the base's output, destinations or schedules, so the report says where its result goes with its own `output:`.";
+    UnknownColumn = "unknown-column", Query,
+        "An overlay names a column the base query doesn't return.",
+        "A report that uses `extends:` filters, groups, picks or sorts the base query's columns by name. The run (and `dre validate --live`) reads the columns the base returns first and stops if one isn't there; the message lists them.";
     DuplicateSqlName = "duplicate-sql-name", Config,
         "Two .sql files have the same name.",
         "Queries are found by file name across `reports/`, so two `.sql` files with one name are ambiguous. Rename one.";

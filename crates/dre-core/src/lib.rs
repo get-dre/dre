@@ -35,6 +35,7 @@ pub mod message;
 pub(crate) mod no_data;
 pub mod occurrences;
 pub mod options;
+pub mod overlay;
 pub mod packages;
 pub(crate) mod parse;
 pub mod plugin_host;

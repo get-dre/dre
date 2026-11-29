@@ -91,7 +91,12 @@ impl Loader {
                 );
             }
         }
-        for q in queries.iter().filter(|q| !q.columns.is_empty()) {
+        // An `extends:` query's `columns:` may only pick and rename; the formats it takes from
+        // its base apply where the format has them.
+        for q in queries
+            .iter()
+            .filter(|q| !q.columns.is_empty() && q.overlay.is_none())
+        {
             let formats: Vec<Format<'_>> = outputs
                 .iter()
                 .filter(|o| o.feeds(&q.query))
