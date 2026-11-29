@@ -82,21 +82,27 @@ fn op_names() -> String {
 }
 
 impl Cmp {
-    const ALL: [(&str, Cmp); 6] = [
-        ("=", Cmp::Eq),
-        ("!=", Cmp::Ne),
-        ("<", Cmp::Lt),
-        ("<=", Cmp::Le),
-        (">", Cmp::Gt),
-        (">=", Cmp::Ge),
-    ];
-
     fn parse(s: &str) -> Option<Cmp> {
-        Cmp::ALL.iter().find(|(n, _)| *n == s).map(|(_, c)| *c)
+        Some(match s {
+            "=" => Cmp::Eq,
+            "!=" => Cmp::Ne,
+            "<" => Cmp::Lt,
+            "<=" => Cmp::Le,
+            ">" => Cmp::Gt,
+            ">=" => Cmp::Ge,
+            _ => return None,
+        })
     }
 
     fn name(self) -> &'static str {
-        Cmp::ALL.iter().find(|(_, c)| *c == self).map_or("=", |(n, _)| n)
+        match self {
+            Cmp::Eq => "=",
+            Cmp::Ne => "!=",
+            Cmp::Lt => "<",
+            Cmp::Le => "<=",
+            Cmp::Gt => ">",
+            Cmp::Ge => ">=",
+        }
     }
 
     fn sql(self) -> &'static str {
@@ -352,8 +358,6 @@ impl Overlay {
                     ));
                 }
             }
-        }
-        if let Some(cols) = self.grouped_columns() {
             for (i, c) in cols.iter().enumerate() {
                 if cols[..i].contains(c) {
                     errors.push(format!("`group_by` and `measures` name `{c}` twice"));

@@ -542,6 +542,15 @@ struct Statement {
     base_sql: Option<String>,
 }
 
+/// Which renderer a SQL text or template value renders with.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct RendererKey {
+    /// `None`: the inherited connection, for paths and template values.
+    connection: Option<String>,
+    /// A bundle's query: its vars, as JSON text. `None`: the Binding's.
+    vars: Option<String>,
+}
+
 struct BindingRun<'a> {
     /// The run's context: its plugin host, secrets and caches.
     ctx: Context,
@@ -579,9 +588,8 @@ struct BindingRun<'a> {
     query_failed: Arc<AtomicBool>,
     /// The Binding's connections and their sessions.
     pool: Option<Arc<Pool>>,
-    /// One renderer per connection (`None`: the inherited one, for paths and template values).
-    /// By connection, and for a bundle's query its vars (as JSON text).
-    renderers: BTreeMap<(Option<String>, Option<String>), Arc<Renderer>>,
+    /// One renderer per connection, and for a bundle's query per vars.
+    renderers: BTreeMap<RendererKey, Arc<Renderer>>,
     started: Instant,
     started_at: chrono::DateTime<chrono::Utc>,
     produced: Vec<Produced>,

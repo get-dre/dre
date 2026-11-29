@@ -146,14 +146,16 @@ impl<'a> BindingRun<'a> {
         connection: Option<&str>,
         vars: Option<JsonMap<String, Json>>,
     ) -> Result<Arc<Renderer>, Fail> {
-        let key = (
-            connection.map(str::to_string),
-            vars.as_ref().map(|v| Json::Object(v.clone()).to_string()),
-        );
+        let key = super::RendererKey {
+            connection: connection.map(str::to_string),
+            vars: vars
+                .as_ref()
+                .map(|v| serde_json::to_string(v).unwrap_or_default()),
+        };
         if let Some(r) = self.renderers.get(&key) {
             return Ok(r.clone());
         }
-        let key_connection = key.0.clone();
+        let key_connection = key.connection.clone();
         let vars = vars.unwrap_or_else(|| self.vars.clone());
         let pool = self.pool.clone().expect("the pool is made before rendering");
         // Outside query SQL, `connection.*` and `run_query()` mean the inherited connection.

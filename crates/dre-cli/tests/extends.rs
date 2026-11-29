@@ -270,6 +270,34 @@ fn every_kind_of_condition_and_aggregate_runs_on_duckdb() {
     );
 }
 
+#[test]
+fn a_var_the_base_reads_through_ref_or_a_macro_can_be_set() {
+    let p = project(&[
+        (
+            "reports/other/refd/refd.yml",
+            "queries: [r]\noutput: {format: csv}\n",
+        ),
+        (
+            "reports/other/refd/r.sql",
+            "select * from ({{ ref('shared_q') }}) t, (select {{ pick() }} as m) u\n",
+        ),
+        (
+            "reports/other/refd/shared_q.sql",
+            "select {{ var('n', 1) }} as n\n",
+        ),
+        (
+            "macros/pick.sql",
+            "{% macro pick() %}{{ var('m', 1) }}{% endmacro %}\n",
+        ),
+        (
+            "reports/self/mine/mine.yml",
+            "extends: refd\nvars: {n: 2, m: 3}\nqueries: [r]\noutput: {format: csv}\n",
+        ),
+    ]);
+    p.dre("run", &["mine"]).ok();
+    assert_eq!(p.read("target/run/mine/default/mine.csv"), "n,m\r\n2,3\r\n");
+}
+
 /// `mine` builds on `month_end`; both have a report-level `schedules:`, and schedules.yml has
 /// one more entry for `mine`.
 fn scheduled() -> TestProject {

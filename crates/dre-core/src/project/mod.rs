@@ -1609,8 +1609,13 @@ impl Loader {
         // A report that uses `extends:` builds on reports resolved above: a base can't extend.
         let mut extended = Vec::new();
         let chained: BTreeSet<String> = extending.iter().map(|r| r.name.clone()).collect();
+        let files = extends::SqlFiles {
+            index: &sql_index,
+            macros: &found.macros,
+        };
         for raw in extending {
-            let Some((queries, inherit)) = self.resolve_extends(raw, &resolved, &chained, &mut used) else {
+            let Some((queries, inherit)) = self.resolve_extends(raw, &resolved, &chained, &files, &mut used)
+            else {
                 continue;
             };
             if let Some(rep) =

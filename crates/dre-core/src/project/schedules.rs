@@ -2,15 +2,16 @@
 
 use super::*;
 
-/// A report's own `schedules:`: entries that run that report.
-pub(super) struct ReportSchedules {
-    report: String,
+/// A list of schedules: a schedules.yml file, or a report's own `schedules:`.
+pub(super) struct ScheduleList {
+    /// The report whose `schedules:` it is. `None`: a schedules.yml file.
+    report: Option<String>,
     file: PathBuf,
     entries: config::schedule::SchedulesFile,
 }
 
 /// The report whose own `schedules:` declares the schedule `name`.
-pub(super) fn owner(reports: &[ReportSchedules], name: Option<&str>) -> Option<String> {
+pub(super) fn owner(reports: &[ScheduleList], name: Option<&str>) -> Option<String> {
     let name = name?;
     reports
         .iter()
@@ -19,7 +20,7 @@ pub(super) fn owner(reports: &[ReportSchedules], name: Option<&str>) -> Option<S
                 |e| matches!(&e.value, Loose::Ok(m) if matches!(&m.name, Some(Loose::Ok(n)) if n == name)),
             )
         })
-        .map(|r| r.report.clone())
+        .and_then(|r| r.report.clone())
 }
 
 impl Loader {
@@ -27,7 +28,7 @@ impl Loader {
     pub(super) fn take_report_schedules(
         &mut self,
         reports: &mut [super::reports::RawReport],
-    ) -> Vec<ReportSchedules> {
+    ) -> Vec<ScheduleList> {
         let mut out = Vec::new();
         for r in reports {
             let Some(s) = r.typed.schedules.take() else {
@@ -35,8 +36,8 @@ impl Loader {
             };
             let file = r.keys.get("schedules").unwrap_or(&r.file).display.clone();
             match s.value {
-                Loose::Ok(entries) => out.push(ReportSchedules {
-                    report: r.name.clone(),
+                Loose::Ok(entries) => out.push(ScheduleList {
+                    report: Some(r.name.clone()),
                     file,
                     entries,
                 }),
@@ -183,7 +184,7 @@ impl Loader {
     pub(super) fn parse_schedules(
         &mut self,
         files: &[Rc<YamlFile>],
-        report_schedules: Vec<ReportSchedules>,
+        report_schedules: Vec<ScheduleList>,
         project: &Project,
         broken_timings: &BTreeSet<String>,
         unbuilt_reports: &BTreeSet<String>,
@@ -192,12 +193,12 @@ impl Loader {
         let mut used_timings = BTreeSet::new();
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
         // schedules.yml entries first, then each report's own, in report name order.
-        let sources: Vec<ReportSchedules> = files
+        let sources: Vec<ScheduleList> = files
             .iter()
             .filter_map(
                 |yf| match de::from_node::<Loose<config::schedule::SchedulesFile>>(&yf.node) {
-                    Ok(Loose::Ok(entries)) => Some(ReportSchedules {
-                        report: String::new(),
+                    Ok(Loose::Ok(entries)) => Some(ScheduleList {
+                        report: None,
                         file: yf.display.clone(),
                         entries,
                     }),
@@ -207,7 +208,7 @@ impl Loader {
             .chain(report_schedules)
             .collect();
         for src in &sources {
-            let owner = (!src.report.is_empty()).then_some(src.report.as_str());
+            let owner = src.report.as_deref();
             for item in &src.entries.0 {
                 let line = item.line();
                 let file = Some(src.file.clone());

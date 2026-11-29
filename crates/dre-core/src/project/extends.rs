@@ -34,6 +34,13 @@ struct Listed {
     custom: bool,
 }
 
+/// The SQL a base's queries can read vars from besides their own files.
+pub(super) struct SqlFiles<'a> {
+    /// `.sql` files under `reports/` by name, for following `ref()`.
+    pub(super) index: &'a BTreeMap<String, Vec<PathBuf>>,
+    pub(super) macros: &'a [PathBuf],
+}
+
 impl Loader {
     /// Resolve the bases and queries of `r`, a report that uses `extends:`. `reports` are the
     /// resolved reports that don't; `extending` the names of those that do.
@@ -42,6 +49,7 @@ impl Loader {
         r: &RawReport,
         reports: &[Report],
         extending: &BTreeSet<String>,
+        files: &SqlFiles,
         used: &mut Usage,
     ) -> Option<(Vec<QueryEntry>, Inherit)> {
         self.check_extends_keys(r);
@@ -49,6 +57,9 @@ impl Loader {
         let refs = self.base_refs(r, &file, line)?;
         let bundle = refs.iter().any(|b| b.alias.is_some());
         let (mut bases, ok) = self.resolve_bases(&r.name, refs, reports, extending, &file, line);
+        for b in &mut bases {
+            b.reads = self.vars_read(b.report, b.binding, files);
+        }
         self.check_and_share_vars(r, &mut bases, bundle, &file, line);
         if !ok || bases.is_empty() {
             return None;
@@ -114,8 +125,8 @@ impl Loader {
         }
     }
 
-    /// Find each base report and the Binding it builds on, with the vars that Binding reads.
-    /// The flag is false when one isn't found.
+    /// Find each base report and the Binding it builds on. The flag is false when one isn't
+    /// found.
     fn resolve_bases<'a>(
         &mut self,
         name: &str,
@@ -167,30 +178,39 @@ impl Loader {
                 ok = false;
                 continue;
             };
-            let reads = self.vars_read(report, binding);
             bases.push(Base {
                 written: b,
                 report,
                 binding,
-                reads,
+                reads: BTreeSet::new(),
             });
         }
         (bases, ok)
     }
 
-    /// The vars a base Binding's SQL or YAML reads.
-    fn vars_read(&self, report: &Report, binding: &Binding) -> BTreeSet<String> {
+    /// The vars a base Binding's SQL or YAML reads: its own, its query files', the files they
+    /// `ref()`, and any macro's (a macro may be called from any of them).
+    fn vars_read(&self, report: &Report, binding: &Binding, files: &SqlFiles) -> BTreeSet<String> {
         let mut reads: BTreeSet<String> = binding.vars.keys().cloned().collect();
         reads.extend(report.var_schema.keys().cloned());
-        for q in &binding.queries {
-            if let Ok(sql) = std::fs::read_to_string(self.root.join(&q.path)) {
-                reads.extend(
-                    preflight::calls(&sql)
-                        .into_iter()
-                        .filter(|c| c.func == "var")
-                        .map(|c| c.name),
-                );
+        let mut todo: Vec<&PathBuf> = binding.queries.iter().map(|q| &q.path).collect();
+        todo.extend(files.macros);
+        let mut seen = BTreeSet::new();
+        while let Some(path) = todo.pop() {
+            if !seen.insert(path) {
+                continue;
             }
+            let Ok(sql) = std::fs::read_to_string(self.root.join(path)) else {
+                continue;
+            };
+            let scan = preflight::Scan::new(&sql);
+            reads.extend(
+                scan.calls()
+                    .iter()
+                    .filter(|c| c.func == "var")
+                    .map(|c| c.name.clone()),
+            );
+            todo.extend(scan.refs().filter_map(|r| files.index.get(r)).flatten());
         }
         reads
     }
