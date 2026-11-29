@@ -7,7 +7,7 @@ default-members = ["crates/*", "plugins/*"]
 [workspace.package]
 version = "0.13.3"
 edition = "2024"
-license = "GPL-3.0-only"
+license = "Apache-2.0"
 repository = "https://github.com/get-dre/dre"
 publish = false
 

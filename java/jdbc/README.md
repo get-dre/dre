@@ -73,7 +73,7 @@ The report fixture uses a preparation query followed by two result queries. It c
 same database session ID and session settings in both outputs, including Oracle's timezone
 and SQL Server's date settings.
 
-Code is GPL-3.0-only, as with every DRE plugin. Apache Arrow and Jackson use Apache-2.0;
+Code is Apache-2.0, as with every DRE plugin. Apache Arrow and Jackson use Apache-2.0;
 SLF4J uses MIT. Other bundled component notices are in
 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md). Supply appropriately licensed Java
 runtimes and vendor drivers yourself.

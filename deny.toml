@@ -24,7 +24,7 @@ required-git-spec = "rev"
 
 [licenses]
 version = 2
-# Licences compatible with DRE's GPL-3.0-only. The Go licence check (security_scan.py go) uses the
+# Licences compatible with DRE's Apache-2.0. The Go licence check (security_scan.py go) uses the
 # same list. A crate whose licence isn't here is either replaced, or listed under `exceptions`
 # with the reason it's acceptable.
 allow = [
@@ -35,7 +35,6 @@ allow = [
   "BSD-3-Clause",
   "BSL-1.0",
   "CC0-1.0",
-  "GPL-3.0-only",
   "ISC",
   "MIT",
   "MIT-0",

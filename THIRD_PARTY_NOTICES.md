@@ -1,6 +1,6 @@
 # Third-party notices
 
-DRE is licensed under GPL-3.0-only. The first-party JDBC plugin combines DRE's
+DRE is licensed under Apache-2.0. The first-party JDBC plugin combines DRE's
 own Java code with the components below. Each remains under its own license.
 
 ## JDBC plugin JAR

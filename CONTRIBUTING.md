@@ -26,8 +26,8 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Contributor License Agreement
 
-DRE is released under the GPL-3.0, and is also offered under a commercial license. To be able
-to do both with your contribution, we need you to sign the [CLA](CLA.md) once. You keep the
+DRE is released under the Apache License 2.0. Before your first contribution is merged, we
+need you to sign the [CLA](CLA.md) once. You keep the
 copyright in your work.
 
 On your first pull request, the CLA check fails and the CLA bot posts a comment. To sign, post
@@ -92,7 +92,7 @@ Windows. A passing PR alone does not skip those tests. Rust cache writes remain 
 
 The `Security scan` workflow ([`.github/workflows/security.yml`](.github/workflows/security.yml))
 checks every Rust crate and Go module DRE depends on for known vulnerabilities and for licences
-that aren't compatible with DRE's GPL-3.0-only. CI calls it on every pull request and master push,
+that aren't compatible with DRE's Apache-2.0. CI calls it on every pull request and master push,
 and release builds call it before every release
 and weekly. To run it locally (Python 3.11 or later):
 
@@ -142,7 +142,7 @@ Licences and unapproved Rust sources always fail.
   its own. Run `cargo update -p <crate>` when a newer version fits.
 - **An unmaintained crate** only warns. Plan to replace it.
 - **A licence that isn't allowed:** use another dependency. If its licence is in fact compatible
-  with GPL-3.0-only, add it to `licenses.allow` in `deny.toml` (both languages use that list), or,
+  with Apache-2.0, add it to `licenses.allow` in `deny.toml` (both languages use that list), or,
   for a single crate or module, add an exception (`licenses.exceptions` in `deny.toml`, or
   [`.github/go-license-exceptions.toml`](.github/go-license-exceptions.toml)) with the reason.
 

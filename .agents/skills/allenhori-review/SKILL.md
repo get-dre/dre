@@ -1,7 +1,7 @@
 ---
 name: allenhori-review
 description: Review a DRE pull request the way the maintainer (allenhori) does, or check your own branch against those standards before you ask for review. Ranks findings as must fix, tidy-up or optional; gives each one a file and line, a concrete failure case and a fix; checks that a test fails without the fix; applies the Google Rust style guide through the rust-style skill; and explains red CI with evidence. Use when asked to review a PR or diff in this repository, to prepare a PR for review, to write a PR description, or to explain a CI failure on a PR.
-license: GPL-3.0-only
+license: Apache-2.0
 metadata:
   source: "Review comments by allenhori on get-dre/dre pull requests #1-#254"
 ---
