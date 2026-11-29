@@ -90,6 +90,7 @@ impl Loader {
                     locale,
                     sets,
                     schedule,
+                    schedules,
                     extends,
                     set,
                     unknown: _,
@@ -135,6 +136,9 @@ impl Loader {
                 }
                 if owns("schedule") {
                     typed.schedule = schedule;
+                }
+                if owns("schedules") {
+                    typed.schedules = schedules;
                 }
                 if owns("output") {
                     typed.output = output;
@@ -184,7 +188,7 @@ impl Loader {
         }
         let mut out = Vec::new();
         for item in items {
-            if let Some(e) = self.query_entry(&r.name, item, &file, Some(index)) {
+            if let Some(e) = self.query_entry(&r.name, item, &file, Names::Files(index)) {
                 referenced.insert(e.query.clone());
                 out.push(e);
             } else if let Some(n) = query_item_name(item) {
@@ -194,14 +198,13 @@ impl Loader {
         out
     }
 
-    /// One `queries:` entry. `index` finds its `.sql` file; `None` for a report that uses
-    /// `extends:`, whose entries name the base's queries and may carry overlay keys.
+    /// One `queries:` entry; `names` says what it names.
     pub(super) fn query_entry(
         &mut self,
         report: &str,
         item: &QueryItem,
         file: &Path,
-        index: Option<&BTreeMap<String, Vec<PathBuf>>>,
+        names: Names,
     ) -> Option<QueryEntry> {
         let file = Some(file.to_path_buf());
         let line = item.line();
@@ -282,7 +285,7 @@ impl Loader {
                 ("sort", m.sort.is_some()),
                 ("limit", m.limit.is_some()),
             ];
-            if index.is_some() {
+            if let Names::Files(_) = names {
                 for (k, _) in overlay_keys.iter().filter(|(_, set)| *set) {
                     self.diags.error(
                         Code::InvalidField,
@@ -444,8 +447,8 @@ impl Loader {
             }
             if let Some(c) = &m.columns {
                 // An overlay's `name:` renames the column; the rest is the usual column settings.
-                let c = match (index, c) {
-                    (None, Json::Object(cols)) => Json::Object(
+                let c = match (&names, c) {
+                    (Names::BaseQueries, Json::Object(cols)) => Json::Object(
                         cols.iter()
                             .map(|(k, v)| {
                                 let mut v = v.clone();
@@ -470,7 +473,7 @@ impl Loader {
                 e.columns = columns;
             }
         }
-        let Some(index) = index else {
+        let Names::Files(index) = names else {
             // An `extends:` query: its file is the base's.
             return Some(e);
         };
@@ -967,6 +970,14 @@ impl Loader {
             }
         }
     }
+}
+
+/// What a report's `queries:` entries name.
+pub(super) enum Names<'a> {
+    /// `.sql` files under `reports/`, found in this index by name.
+    Files(&'a BTreeMap<String, Vec<PathBuf>>),
+    /// Its bases' queries, in a report that uses `extends:`; entries may carry overlay keys.
+    BaseQueries,
 }
 
 pub(super) struct RawReport {

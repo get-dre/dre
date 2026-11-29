@@ -34,13 +34,14 @@ For copyable examples and common errors, see [Build and run reports](building-re
 | `profile` | string |  | The connection (in `profiles.yml`) the queries run on, unless a query's own `profile:` or a source's says otherwise. Default: the folder's `+profile`, then `default_profile`. Can't be combined with `sets`. May use Jinja with `var()`, `env_var()`, `run.*` and `target.name`. |
 | `sets` | list of string or map (see below) |  | The Sets the report can run as, by name (declared in `sets.yml`) or declared here. |
 | `default_set` | string |  | The Set a plain `dre run` uses. Must be one of `sets`. |
-| `extends` | string or list of map (see below) |  | Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md. |
+| `extends` | string or list of map (see below) |  | Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `schedules`, `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md. |
 | `set` | string |  | With `extends:` naming one report: which of its Sets to build on. Default: its `default_set`. |
 | `vars` | map |  | Variables, read in SQL and YAML with `var('name')`. Values can be strings, numbers, booleans, lists or maps. |
 | `var_schema` | map |  | Optional declarations for variables: type, default, allowed values, description, required, and for strings a pattern and max_length. Kept separate from `vars` so a map-valued variable remains a plain value. |
 | `timezone` | string |  | The timezone `run.date` and `run.now` use, an IANA name such as `Australia/Sydney`. Default: UTC. |
 | `locale` | string |  | The locale this report's number filters format for (`de-DE`). Default: the folder's `+locale`, then the project's `locale`, then `en`. |
 | `sources` | map, as in [the sources reference](reference-sources.md) |  | dbt-style source declarations (see the sources schema). May be written in any project YAML file. |
+| `schedules` | list of map (see below) |  | Named schedules that run this report: each is a schedules.yml entry without `report:` or `select:` (`set:` picks one of its Sets). Names are unique across the project, schedules.yml included; a schedules.yml entry for the same report is kept beside them. Never inherited by `extends:`. |
 
 ## `queries[]`
 
@@ -268,6 +269,38 @@ A query with settings.
 | `allowed` | list of any |  | Optional exact values accepted for this variable; required for the enum type. |
 | `pattern` | string |  | For `string` variables: a regular expression the whole value must match, e.g. `^[A-Z]{3}[0-9]{4}$` for a customer code. Anchors are implied. |
 | `max_length` | integer |  | For `string` variables: the most characters a value may have. |
+
+## `schedules[]`
+
+One named schedule. DRE doesn't fire it; your orchestrator runs `dre run --schedule <name>`.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `name` (required) | string |  | The schedule's name: letters, digits and `_`, not starting with a digit. Unique across the project. |
+| `report` | string |  | The report to run. Use `report` or `select`, not both. |
+| `set` | string |  | The Set of `report` to run. Only with `report`. |
+| `select` | string |  | A selector for the reports to run, e.g. `tag:regulatory`. Use `report` or `select`, not both. |
+| `vars` | map |  | Variables for the run: above the report's own and below `--var`. |
+| `timing` | string |  | The name of a timing in `timings.yml` to fire on. Use `timing` or one of `cron`, `every`, `rrule`; with `timing`, the schedule sets none of the timing's keys (`timezone`, `starting`, `at`, `except`, `also`). |
+| `timezone` | string |  | The timezone it fires in, and the one `run.date` and `run.now` use, an IANA name such as `Australia/Sydney`. Default: the project's `timezone:` for firing (the report's for the run), then UTC. |
+| `enabled` | boolean |  | `false` pauses the schedule: it keeps its name and settings but `dre schedule ls` lists no occurrences for it. Default: `true`. |
+| `cron` | string |  | A cron expression (5 fields, or a macro such as `@daily`). A schedule needs exactly one of `timing`, `cron`, `every` or `rrule`. |
+| `every` | map (see below) |  | Every N days, weeks or months, with exactly one unit, e.g. `{days: 3}`. |
+| `rrule` | string |  | An iCalendar recurrence rule, e.g. `FREQ=MONTHLY;BYDAY=2TU`. Use `starting` for a rule with `INTERVAL` above 1 or `COUNT`, and `at` for its time of day. |
+| `starting` | string |  | With `every` or `rrule`: the first date, `YYYY-MM-DD`. `every` needs it, and so does a rule with `INTERVAL` above 1, a `COUNT`, or a day it takes from its start. |
+| `at` | string |  | With `every` or `rrule`: the time of day, `HH:MM` (24-hour), unless the rule sets `BYHOUR`/`BYMINUTE`. Default: 00:00. |
+| `except` | list of string |  | Dates (`YYYY-MM-DD`, in its timezone) it doesn't fire on, e.g. holidays. |
+| `also` | list of string |  | Extra dates (`YYYY-MM-DD`) it fires on, at its time of day in its timezone. Needs a timing that fires at one time of day. |
+
+## `schedules[].every`
+
+Every N days, weeks or months, with exactly one unit, e.g. `{days: 3}`.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `days` | integer |  | Every this many days. |
+| `weeks` | integer |  | Every this many weeks. |
+| `months` | integer |  | Every this many months. |
 
 <!-- docs-nav: generated by .github/scripts/docs_sections.py from docs/sections.json -->
 

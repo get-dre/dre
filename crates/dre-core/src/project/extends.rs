@@ -4,7 +4,7 @@
 //! destinations or schedules. Only the queries it lists are kept (with the base's setup queries,
 //! `tab: false`, that they may need). A base can't itself use `extends:`.
 
-use super::reports::{Inherit, OneBase, RawReport};
+use super::reports::{Inherit, Names, OneBase, RawReport};
 use super::*;
 use crate::overlay::Overlay;
 
@@ -26,6 +26,14 @@ struct Base<'a> {
     reads: BTreeSet<String>,
 }
 
+/// The queries a report that uses `extends:` lists, each over its base's, and whether one uses a
+/// key outside the overlay list.
+struct Listed {
+    /// Each query with the index of its base in `bases`.
+    queries: Vec<(usize, QueryEntry)>,
+    custom: bool,
+}
+
 impl Loader {
     /// Resolve the bases and queries of `r`, a report that uses `extends:`. `reports` are the
     /// resolved reports that don't; `extending` the names of those that do.
@@ -36,19 +44,51 @@ impl Loader {
         extending: &BTreeSet<String>,
         used: &mut Usage,
     ) -> Option<(Vec<QueryEntry>, Inherit)> {
-        let name = r.name.clone();
-        let at = |k: &str| {
-            (
-                r.keys
-                    .get(k)
-                    .map_or_else(|| r.file.display.clone(), |f| f.display.clone()),
-                r.lines.get(k).copied().flatten(),
-            )
+        self.check_extends_keys(r);
+        let (file, line) = key_at(r, "extends");
+        let refs = self.base_refs(r, &file, line)?;
+        let bundle = refs.iter().any(|b| b.alias.is_some());
+        let (mut bases, ok) = self.resolve_bases(&r.name, refs, reports, extending, &file, line);
+        self.check_and_share_vars(r, &mut bases, bundle, &file, line);
+        if !ok || bases.is_empty() {
+            return None;
+        }
+        let listed = self.listed_queries(r, &bases, bundle)?;
+        let queries = with_setup_queries(&bases, listed.queries, bundle);
+        for b in bases.iter().filter(|_| bundle) {
+            if let Some(p) = &b.binding.profile {
+                used.connection(p, None, None);
+            }
+        }
+        let one = match bases.as_slice() {
+            [b] if !bundle => Some(OneBase {
+                vars: b.binding.vars.clone(),
+                profile: b.binding.profile.clone(),
+                profile_at: b.binding.profile_at.clone(),
+            }),
+            _ => None,
         };
-        let (file, line) = at("extends");
-        let mut ok = true;
+        let mut names: Vec<String> = Vec::new();
+        for b in &bases {
+            if !names.contains(&b.report.name) {
+                names.push(b.report.name.clone());
+            }
+        }
+        Some((
+            queries,
+            Inherit {
+                one,
+                extends: names,
+                built_from_verified: !listed.custom,
+            },
+        ))
+    }
+
+    /// Beside `extends:`, only the overlay and metadata keys, and an own `output:`.
+    fn check_extends_keys(&mut self, r: &RawReport) {
+        let name = &r.name;
         for k in r.keys.keys().filter(|k| !EXTENDS_KEYS.contains(&k.as_str())) {
-            let (f, l) = at(k);
+            let (f, l) = key_at(r, k);
             self.diags.error(
                 Code::InvalidField,
                 Some(f),
@@ -64,15 +104,28 @@ impl Loader {
             );
         }
         if !r.keys.contains_key("output") {
+            let (file, line) = key_at(r, "extends");
             self.diags.error(
                 Code::MissingOutput,
-                Some(file.clone()),
+                Some(file),
                 line,
                 format!("report `{name}` needs its own `output:`; a report that uses `extends:` never takes its base's output, destinations or schedules"),
             );
         }
-        let refs = self.base_refs(r, &file, line)?;
-        let bundle = refs.iter().any(|b| b.alias.is_some());
+    }
+
+    /// Find each base report and the Binding it builds on, with the vars that Binding reads.
+    /// The flag is false when one isn't found.
+    fn resolve_bases<'a>(
+        &mut self,
+        name: &str,
+        refs: Vec<BaseRef>,
+        reports: &'a [Report],
+        extending: &BTreeSet<String>,
+        file: &Path,
+        line: Option<usize>,
+    ) -> (Vec<Base<'a>>, bool) {
+        let mut ok = true;
         let mut bases = Vec::new();
         for b in refs {
             let Some(report) = reports.iter().find(|x| x.name == b.report) else {
@@ -86,7 +139,7 @@ impl Loader {
                 };
                 self.diags.error(
                     code,
-                    Some(file.clone()),
+                    Some(file.to_path_buf()),
                     line,
                     format!("report `{name}`: `extends: {}` {why}", b.report),
                 );
@@ -107,25 +160,14 @@ impl Loader {
                 };
                 self.diags.error(
                     Code::UnknownSet,
-                    Some(file.clone()),
+                    Some(file.to_path_buf()),
                     line,
                     format!("report `{name}`: report `{}` {why}", b.report),
                 );
                 ok = false;
                 continue;
             };
-            let mut reads: BTreeSet<String> = binding.vars.keys().cloned().collect();
-            reads.extend(report.var_schema.keys().cloned());
-            for q in &binding.queries {
-                if let Ok(sql) = std::fs::read_to_string(self.root.join(&q.path)) {
-                    reads.extend(
-                        preflight::calls(&sql)
-                            .into_iter()
-                            .filter(|c| c.func == "var")
-                            .map(|c| c.name),
-                    );
-                }
-            }
+            let reads = self.vars_read(report, binding);
             bases.push(Base {
                 written: b,
                 report,
@@ -133,7 +175,37 @@ impl Loader {
                 reads,
             });
         }
-        // Vars: only ones a base reads.
+        (bases, ok)
+    }
+
+    /// The vars a base Binding's SQL or YAML reads.
+    fn vars_read(&self, report: &Report, binding: &Binding) -> BTreeSet<String> {
+        let mut reads: BTreeSet<String> = binding.vars.keys().cloned().collect();
+        reads.extend(report.var_schema.keys().cloned());
+        for q in &binding.queries {
+            if let Ok(sql) = std::fs::read_to_string(self.root.join(&q.path)) {
+                reads.extend(
+                    preflight::calls(&sql)
+                        .into_iter()
+                        .filter(|c| c.func == "var")
+                        .map(|c| c.name),
+                );
+            }
+        }
+        reads
+    }
+
+    /// Vars may only set what a base reads. A bundle's top-level vars go to each base that reads
+    /// them, under that base's own.
+    fn check_and_share_vars(
+        &mut self,
+        r: &RawReport,
+        bases: &mut [Base],
+        bundle: bool,
+        file: &Path,
+        line: Option<usize>,
+    ) {
+        let name = &r.name;
         let own_vars = r
             .typed
             .vars
@@ -141,10 +213,10 @@ impl Loader {
             .and_then(|v| v.value.ok())
             .cloned()
             .unwrap_or_default();
-        let (vfile, vline) = at("vars");
+        let (vfile, vline) = key_at(r, "vars");
         for k in own_vars.keys() {
             if !bases.is_empty() && !bases.iter().any(|b| b.reads.contains(k)) {
-                let whose = match bases.as_slice() {
+                let whose = match &*bases {
                     [one] => format!("report `{}`", one.report.name),
                     _ => "any of its bases".to_string(),
                 };
@@ -156,11 +228,11 @@ impl Loader {
                 );
             }
         }
-        for b in &mut bases {
+        for b in bases {
             for k in b.written.vars.keys().filter(|k| !b.reads.contains(*k)) {
                 self.diags.error(
                     Code::UnreadVar,
-                    Some(file.clone()),
+                    Some(file.to_path_buf()),
                     line,
                     format!(
                         "report `{name}`: var `{k}` isn't one report `{}` reads",
@@ -168,7 +240,6 @@ impl Loader {
                     ),
                 );
             }
-            // A bundle's top-level vars go to each base that reads them, under its own.
             if bundle {
                 let mut vars: Mapping = own_vars
                     .iter()
@@ -179,10 +250,13 @@ impl Loader {
                 b.written.vars = vars;
             }
         }
-        if !ok || bases.is_empty() {
-            return None;
-        }
-        let (qfile, _) = at("queries");
+    }
+
+    /// Each `queries:` entry, found among its base's queries and merged over it. `None` when
+    /// the list is missing or empty.
+    fn listed_queries(&mut self, r: &RawReport, bases: &[Base], bundle: bool) -> Option<Listed> {
+        let name = &r.name;
+        let (qfile, _) = key_at(r, "queries");
         let items = match r.typed.queries.as_ref().map(|q| &q.value) {
             Some(Loose::Ok(items)) if !items.is_empty() => items,
             _ => {
@@ -195,13 +269,15 @@ impl Loader {
                 return None;
             }
         };
-        let mut custom = false;
-        let mut listed: Vec<(usize, QueryEntry)> = Vec::new();
+        let mut listed = Listed {
+            queries: Vec::new(),
+            custom: false,
+        };
         for item in items {
-            let Some(own) = self.query_entry(&name, item, &qfile, None) else {
+            let Some(own) = self.query_entry(name, item, &qfile, Names::BaseQueries) else {
                 continue;
             };
-            custom |= uses_custom_keys(item);
+            listed.custom |= uses_custom_keys(item);
             let (index, base_query) = match own.query.split_once('.') {
                 Some((alias, q)) if bundle => match bases
                     .iter()
@@ -254,51 +330,9 @@ impl Loader {
                 );
                 continue;
             };
-            listed.push((index, merge(own, from, b, bundle)));
+            listed.queries.push((index, merge(own, from, b, bundle)));
         }
-        // The setup queries (`tab: false`) of each base used, in its order, before its tabs.
-        let mut queries = Vec::new();
-        for (i, b) in bases.iter().enumerate() {
-            if !listed.iter().any(|(at, _)| *at == i) {
-                continue;
-            }
-            for q in b.binding.queries.iter().filter(|q| !q.tab) {
-                let own = QueryEntry {
-                    query: q.query.clone(),
-                    overlay: Some(Overlay::default()),
-                    ..q.clone()
-                };
-                queries.push(merge(own, q, b, bundle));
-            }
-        }
-        queries.extend(listed.into_iter().map(|(_, q)| q));
-        for b in bases.iter().filter(|_| bundle) {
-            if let Some(p) = &b.binding.profile {
-                used.connection(p, None, None);
-            }
-        }
-        let one = match bases.as_slice() {
-            [b] if !bundle => Some(OneBase {
-                vars: b.binding.vars.clone(),
-                profile: b.binding.profile.clone(),
-                profile_at: b.binding.profile_at.clone(),
-            }),
-            _ => None,
-        };
-        let mut names: Vec<String> = Vec::new();
-        for b in &bases {
-            if !names.contains(&b.report.name) {
-                names.push(b.report.name.clone());
-            }
-        }
-        Some((
-            queries,
-            Inherit {
-                one,
-                extends: names,
-                built_from_verified: !custom,
-            },
-        ))
+        Some(listed)
     }
 
     /// `extends:` as written: a report's name, or a bundle's list.
@@ -384,6 +418,35 @@ impl Loader {
             _ => fail("`extends` takes a report's name, or a list of `{report, as}`".into()),
         }
     }
+}
+
+/// Where key `k` of `r` is written: its fragment and line (the report's file when it isn't).
+fn key_at(r: &RawReport, k: &str) -> (PathBuf, Option<usize>) {
+    (
+        r.keys.get(k).unwrap_or(&r.file).display.clone(),
+        r.lines.get(k).copied().flatten(),
+    )
+}
+
+/// The listed queries, after the setup queries (`tab: false`) of each base they use, in that
+/// base's order.
+fn with_setup_queries(bases: &[Base], listed: Vec<(usize, QueryEntry)>, bundle: bool) -> Vec<QueryEntry> {
+    let mut queries = Vec::new();
+    for (i, b) in bases.iter().enumerate() {
+        if !listed.iter().any(|(at, _)| *at == i) {
+            continue;
+        }
+        for q in b.binding.queries.iter().filter(|q| !q.tab) {
+            let own = QueryEntry {
+                query: q.query.clone(),
+                overlay: Some(Overlay::default()),
+                ..q.clone()
+            };
+            queries.push(merge(own, q, b, bundle));
+        }
+    }
+    queries.extend(listed.into_iter().map(|(_, q)| q));
+    queries
 }
 
 fn is_alias(s: &str) -> bool {

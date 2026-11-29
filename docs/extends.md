@@ -45,10 +45,11 @@ output:                            # required: never taken from the base
   Set's, when `set:` picks one). The base's setup queries (`tab: false`) run first, so temp
   tables the listed queries read still exist.
 - **Never taken:** the base's `output:`, destinations and schedules. The report says where its
-  result goes with its own `output:`, and schedules it in `schedules.yml` like any report.
+  result goes with its own `output:`, and schedules it with its own `schedules:` or in
+  `schedules.yml`, like any report ([Schedules](schedules.md#schedules-in-the-reports-yaml)).
 - Queries the report doesn't list are dropped.
 
-Beside `extends:`, a report sets only `queries`, `output`, `vars`, `set`, and the metadata keys
+Beside `extends:`, a report sets only `queries`, `output`, `schedules`, `vars`, `set`, and the metadata keys
 `name`, `description`, `meta` and `tags`. A base can't itself use `extends:`: there are no chains.
 To build on a report that extends another, build on the report it extends.
 

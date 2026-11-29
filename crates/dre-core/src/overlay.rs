@@ -39,85 +39,159 @@ pub struct Overlay {
     pub limit: Option<u64>,
 }
 
-/// One `where:` condition.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// One `where:` condition: a column and the test its values must pass.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Filter {
-    pub column: String,
-    pub op: Op,
-    /// The values: none for `is_null`/`not_null`, two for `between`, one or more for `in`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub values: Vec<Json>,
+    column: String,
+    test: Test,
 }
 
-/// A `where:` operator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub enum Op {
-    #[serde(rename = "=")]
-    Eq,
-    #[serde(rename = "!=")]
-    Ne,
-    #[serde(rename = "<")]
-    Lt,
-    #[serde(rename = "<=")]
-    Le,
-    #[serde(rename = ">")]
-    Gt,
-    #[serde(rename = ">=")]
-    Ge,
-    #[serde(rename = "in")]
-    In,
-    #[serde(rename = "not_in")]
-    NotIn,
-    #[serde(rename = "between")]
-    Between,
-    #[serde(rename = "is_null")]
+/// A condition's operator with the values it takes, so each op always has its operands.
+#[derive(Debug, Clone, PartialEq)]
+enum Test {
+    Compare(Cmp, Json),
+    In(Vec<Json>),
+    NotIn(Vec<Json>),
+    Between(Json, Json),
     IsNull,
-    #[serde(rename = "not_null")]
     NotNull,
-    #[serde(rename = "contains")]
-    Contains,
+    Contains(String),
 }
 
-impl Op {
-    const ALL: &[(&str, Op)] = &[
-        ("=", Op::Eq),
-        ("!=", Op::Ne),
-        ("<", Op::Lt),
-        ("<=", Op::Le),
-        (">", Op::Gt),
-        (">=", Op::Ge),
-        ("in", Op::In),
-        ("not_in", Op::NotIn),
-        ("between", Op::Between),
-        ("is_null", Op::IsNull),
-        ("not_null", Op::NotNull),
-        ("contains", Op::Contains),
+/// The operators that compare a column with one value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cmp {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+/// Every `where:` operator, as written.
+const OPS: [&str; 12] = [
+    "=", "!=", "<", "<=", ">", ">=", "in", "not_in", "between", "is_null", "not_null", "contains",
+];
+
+fn op_names() -> String {
+    OPS.iter()
+        .map(|n| format!("`{n}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl Cmp {
+    const ALL: [(&str, Cmp); 6] = [
+        ("=", Cmp::Eq),
+        ("!=", Cmp::Ne),
+        ("<", Cmp::Lt),
+        ("<=", Cmp::Le),
+        (">", Cmp::Gt),
+        (">=", Cmp::Ge),
     ];
 
-    fn parse(s: &str) -> Option<Op> {
-        Op::ALL.iter().find(|(n, _)| *n == s).map(|(_, op)| *op)
+    fn parse(s: &str) -> Option<Cmp> {
+        Cmp::ALL.iter().find(|(n, _)| *n == s).map(|(_, c)| *c)
     }
 
-    fn names() -> String {
-        Op::ALL
-            .iter()
-            .map(|(n, _)| format!("`{n}`"))
-            .collect::<Vec<_>>()
-            .join(", ")
+    fn name(self) -> &'static str {
+        Cmp::ALL.iter().find(|(_, c)| *c == self).map_or("=", |(n, _)| n)
+    }
+
+    fn sql(self) -> &'static str {
+        match self {
+            Cmp::Ne => "<>",
+            c => c.name(),
+        }
+    }
+}
+
+impl Test {
+    /// The operator as written.
+    fn op(&self) -> &'static str {
+        match self {
+            Test::Compare(c, _) => c.name(),
+            Test::In(_) => "in",
+            Test::NotIn(_) => "not_in",
+            Test::Between(..) => "between",
+            Test::IsNull => "is_null",
+            Test::NotNull => "not_null",
+            Test::Contains(_) => "contains",
+        }
+    }
+
+    fn values(&self) -> Vec<Json> {
+        match self {
+            Test::Compare(_, v) => vec![v.clone()],
+            Test::In(v) | Test::NotIn(v) => v.clone(),
+            Test::Between(a, b) => vec![a.clone(), b.clone()],
+            Test::IsNull | Test::NotNull => Vec::new(),
+            Test::Contains(s) => vec![Json::String(s.clone())],
+        }
+    }
+}
+
+/// `{column, op, values}`, `values` left out when the op takes none.
+impl Serialize for Filter {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let values = self.test.values();
+        let mut st = s.serialize_struct("Filter", 3)?;
+        st.serialize_field("column", &self.column)?;
+        st.serialize_field("op", self.test.op())?;
+        if values.is_empty() {
+            st.skip_field("values")?;
+        } else {
+            st.serialize_field("values", &values)?;
+        }
+        st.end()
     }
 }
 
 /// One `measures:` entry: `fn(column) as name`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Measure {
-    pub name: String,
-    pub func: String,
+    name: String,
+    func: Func,
     /// `None`: `count(*)`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub column: Option<String>,
+    column: Option<String>,
 }
 
-const MEASURE_FUNCS: &[&str] = &["sum", "count", "min", "max", "avg"];
+/// A measure's aggregate function.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Func {
+    Sum,
+    Count,
+    Min,
+    Max,
+    Avg,
+}
+
+impl Func {
+    fn parse(s: &str) -> Option<Func> {
+        Some(match s {
+            "sum" => Func::Sum,
+            "count" => Func::Count,
+            "min" => Func::Min,
+            "max" => Func::Max,
+            "avg" => Func::Avg,
+            _ => return None,
+        })
+    }
+
+    fn sql(self) -> &'static str {
+        match self {
+            Func::Sum => "sum",
+            Func::Count => "count",
+            Func::Min => "min",
+            Func::Max => "max",
+            Func::Avg => "avg",
+        }
+    }
+}
 
 /// One `columns:` entry of an overlay: the column kept, renamed to `name` if given.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -348,7 +422,7 @@ impl Overlay {
                 .map(|g| id(g))
                 .chain(self.measures.iter().map(|m| {
                     let arg = m.column.as_deref().map_or_else(|| "*".to_string(), id);
-                    format!("{}({arg}) as {}", m.func, id(&m.name))
+                    format!("{}({arg}) as {}", m.func.sql(), id(&m.name))
                 }))
                 .collect::<Vec<_>>()
                 .join(", ")
@@ -401,20 +475,18 @@ impl Overlay {
 
 fn condition(f: &Filter, col: &str, style: StringLiteral) -> String {
     let lit = |v: &Json| crate::lookups::literal(&cell(v), style);
-    let list = || f.values.iter().map(lit).collect::<Vec<_>>().join(", ");
-    match f.op {
-        Op::Eq => format!("{col} = {}", lit(&f.values[0])),
-        Op::Ne => format!("{col} <> {}", lit(&f.values[0])),
-        Op::Lt => format!("{col} < {}", lit(&f.values[0])),
-        Op::Le => format!("{col} <= {}", lit(&f.values[0])),
-        Op::Gt => format!("{col} > {}", lit(&f.values[0])),
-        Op::Ge => format!("{col} >= {}", lit(&f.values[0])),
-        Op::In => format!("{col} in ({})", list()),
-        Op::NotIn => format!("{col} not in ({})", list()),
-        Op::Between => format!("{col} between {} and {}", lit(&f.values[0]), lit(&f.values[1])),
-        Op::IsNull => format!("{col} is null"),
-        Op::NotNull => format!("{col} is not null"),
-        Op::Contains => format!("position({} in {col}) > 0", lit(&f.values[0])),
+    let list = |vs: &[Json]| vs.iter().map(lit).collect::<Vec<_>>().join(", ");
+    match &f.test {
+        Test::Compare(c, v) => format!("{col} {} {}", c.sql(), lit(v)),
+        Test::In(vs) => format!("{col} in ({})", list(vs)),
+        Test::NotIn(vs) => format!("{col} not in ({})", list(vs)),
+        Test::Between(a, b) => format!("{col} between {} and {}", lit(a), lit(b)),
+        Test::IsNull => format!("{col} is null"),
+        Test::NotNull => format!("{col} is not null"),
+        Test::Contains(s) => format!(
+            "position({} in {col}) > 0",
+            crate::lookups::literal(&Cell::Text(s.clone()), style)
+        ),
     }
 }
 
@@ -451,41 +523,51 @@ fn filter(item: &Json) -> Result<Filter, String> {
         Some(Json::String(s)) if !s.is_empty() => s.clone(),
         _ => return Err("a condition needs a `column:` name".into()),
     };
-    let op = match m.get("op").and_then(Json::as_str) {
-        Some(s) => {
-            Op::parse(s).ok_or_else(|| format!("`{column}`: unknown op `{s}`; use one of {}", Op::names()))?
-        }
-        None => {
-            return Err(format!(
-                "`{column}`: a condition needs an `op:`, one of {}",
-                Op::names()
-            ));
-        }
+    let op = m
+        .get("op")
+        .and_then(Json::as_str)
+        .ok_or_else(|| format!("`{column}`: a condition needs an `op:`, one of {}", op_names()))?;
+    // A null `value` is no value.
+    let value = m.get("value").filter(|v| !v.is_null());
+    let list = |v: &Json| {
+        v.as_array()
+            .filter(|a| !a.is_empty() && a.iter().all(scalar))
+            .cloned()
     };
-    let value = m.get("value");
-    let values = match (op, value) {
-        (Op::IsNull | Op::NotNull, None | Some(Json::Null)) => Vec::new(),
-        (Op::IsNull | Op::NotNull, Some(_)) => {
+    let test = match op {
+        "is_null" | "not_null" if value.is_some() => {
             return Err(format!("`{column}`: `is_null` and `not_null` take no `value`"));
         }
-        (Op::In | Op::NotIn, Some(Json::Array(a))) if !a.is_empty() && a.iter().all(scalar) => a.clone(),
-        (Op::In | Op::NotIn, _) => {
-            return Err(format!(
-                "`{column}`: `in` and `not_in` take a non-empty list of values"
-            ));
+        "is_null" => Test::IsNull,
+        "not_null" => Test::NotNull,
+        "in" | "not_in" => {
+            let vs = value
+                .and_then(list)
+                .ok_or_else(|| format!("`{column}`: `in` and `not_in` take a non-empty list of values"))?;
+            if op == "in" { Test::In(vs) } else { Test::NotIn(vs) }
         }
-        (Op::Between, Some(Json::Array(a))) if a.len() == 2 && a.iter().all(scalar) => a.clone(),
-        (Op::Between, _) => return Err(format!("`{column}`: `between` takes a list of two values")),
-        (Op::Contains, Some(Json::String(s))) => vec![Json::String(s.clone())],
-        (Op::Contains, _) => return Err(format!("`{column}`: `contains` takes a string")),
-        (_, Some(v)) if scalar(v) => vec![v.clone()],
+        "between" => match value.and_then(Json::as_array).map(Vec::as_slice) {
+            Some([a, b]) if scalar(a) && scalar(b) => Test::Between(a.clone(), b.clone()),
+            _ => return Err(format!("`{column}`: `between` takes a list of two values")),
+        },
+        "contains" => match value {
+            Some(Json::String(s)) => Test::Contains(s.clone()),
+            _ => return Err(format!("`{column}`: `contains` takes a string")),
+        },
         _ => {
-            return Err(format!(
-                "`{column}`: this op takes one value (a string, number or boolean); use `is_null` for null"
-            ));
+            let cmp = Cmp::parse(op)
+                .ok_or_else(|| format!("`{column}`: unknown op `{op}`; use one of {}", op_names()))?;
+            match value {
+                Some(v) if scalar(v) => Test::Compare(cmp, v.clone()),
+                _ => {
+                    return Err(format!(
+                        "`{column}`: this op takes one value (a string, number or boolean); use `is_null` for null"
+                    ));
+                }
+            }
         }
     };
-    Ok(Filter { column, op, values })
+    Ok(Filter { column, test })
 }
 
 fn strings(v: &Json) -> Option<Vec<String>> {
@@ -515,17 +597,17 @@ fn measure(name: &str, spec: &Json) -> Result<Measure, String> {
         }
         _ => return Err("use a function name or `{column, fn}`".into()),
     };
-    if !MEASURE_FUNCS.contains(&func) {
+    let Some(parsed) = Func::parse(func) else {
         return Err(format!(
             "unknown function `{func}`; use one of sum, count, min, max, avg"
         ));
-    }
-    if column.is_none() && func != "count" {
+    };
+    if column.is_none() && parsed != Func::Count {
         return Err(format!("`{func}` needs a `column:`"));
     }
     Ok(Measure {
         name: name.to_string(),
-        func: func.to_string(),
+        func: parsed,
         column,
     })
 }

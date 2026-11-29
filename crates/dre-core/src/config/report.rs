@@ -43,7 +43,7 @@ pub struct ReportFile {
     pub sets: Option<Located<Loose<Vec<SetItem>>>>,
     /// The Set a plain `dre run` uses. Must be one of `sets`.
     pub default_set: Option<Located<Loose<String>>>,
-    /// Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md.
+    /// Build on another report's queries: its name, or for a bundle a list of `{report, as, set, vars}`. Takes the base's queries, column formats, totals and vars, never its output or schedules; only the queries listed in `queries:` are kept, each by its name (a bundle's as `<as>.<query>`). The base can't itself use `extends:`. Besides `queries`, `output` (required), `schedules`, `vars` and `set`, only `name`, `description`, `meta` and `tags` may be set. See docs/extends.md.
     #[serde(default)]
     #[schemars(schema_with = "extends")]
     pub extends: Option<Located<serde_json::Value>>,
@@ -62,6 +62,8 @@ pub struct ReportFile {
     #[serde(default)]
     #[schemars(schema_with = "super::project::sources_ref")]
     pub sources: Option<IgnoredAny>,
+    /// Named schedules that run this report: each is a schedules.yml entry without `report:` or `select:` (`set:` picks one of its Sets). Names are unique across the project, schedules.yml included; a schedules.yml entry for the same report is kept beside them. Never inherited by `extends:`.
+    pub schedules: Option<Located<Loose<super::schedule::SchedulesFile>>>,
     /// Removed: schedules live in schedules.yml. Read only to say so.
     #[schemars(skip)]
     pub schedule: Option<Located<IgnoredAny>>,

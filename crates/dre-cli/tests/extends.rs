@@ -269,3 +269,97 @@ fn every_kind_of_condition_and_aggregate_runs_on_duckdb() {
         "entity,lo,hi,mean,rows\r\ne1,4.5,10.5,7.5,2\r\n"
     );
 }
+
+/// `mine` builds on `month_end`; both have a report-level `schedules:`, and schedules.yml has
+/// one more entry for `mine`.
+fn scheduled() -> TestProject {
+    project(&[
+        (
+            "reports/finance/month_end/month_end_schedules.yml",
+            "name: month_end\nschedules:\n  - {name: base_monthly, set: big, cron: \"0 6 1 * *\"}\n",
+        ),
+        (
+            "reports/self/mine/mine.yml",
+            "extends: month_end\n\
+             queries: [{query: sales, columns: {entity: {}, revenue: {}}}]\n\
+             output: {format: csv}\n\
+             schedules:\n\
+             \x20 - {name: mine_big, cron: \"0 7 * * *\", vars: {min_revenue: 5}}\n",
+        ),
+        (
+            "schedules.yml",
+            "- {name: mine_weekly, report: mine, cron: \"0 7 * * 1\"}\n",
+        ),
+    ])
+}
+
+#[test]
+fn report_level_schedules_are_listed_like_schedules_yml_entries_and_never_inherited() {
+    let p = scheduled();
+    p.dre("validate", &[]).ok();
+    let m = p.json("target/manifest.json");
+    let s = &m["schedules"];
+    assert_eq!(
+        s["mine_big"],
+        serde_json::json!({
+            "name": "mine_big",
+            "report": "mine",
+            "schedule": {"cron": "0 7 * * *"},
+            "enabled": true,
+            "vars": {"min_revenue": 5},
+            "bindings": [{"report": "mine", "set": null}]
+        })
+    );
+    // A schedules.yml entry for the same report is kept and listed on its own.
+    assert_eq!(
+        s["mine_weekly"]["bindings"],
+        serde_json::json!([{"report": "mine", "set": null}])
+    );
+    // The base's schedule runs the base only: `extends:` never inherits it.
+    assert_eq!(
+        s["base_monthly"]["bindings"],
+        serde_json::json!([{"report": "month_end", "set": "big"}])
+    );
+    assert_eq!(
+        m["reports"]["mine"]["bindings"][0]["schedules"],
+        serde_json::json!(["mine_weekly", "mine_big"])
+    );
+
+    let r = p.dre("schedule", &["ls", "--output", "json"]);
+    r.ok();
+    let d: serde_json::Value = serde_json::from_str(&r.stdout).unwrap();
+    for name in ["mine_big", "mine_weekly", "base_monthly"] {
+        assert!(d["schedules"].get(name).is_some(), "{name}: {}", r.stdout);
+    }
+    assert_eq!(
+        d["schedules"]["mine_big"]["vars"],
+        serde_json::json!({"min_revenue": 5})
+    );
+}
+
+#[test]
+fn run_schedule_runs_a_report_level_schedule_with_its_vars() {
+    let p = scheduled();
+    p.dre("run", &["--schedule", "mine_big"]).ok();
+    assert_eq!(
+        p.read("target/run/mine/default/mine.csv"),
+        "entity,revenue\r\ne1,10.5\r\ne2,7.0\r\n"
+    );
+    assert!(!p.path("base_out/me.xlsx").exists());
+}
+
+#[test]
+fn a_report_level_schedule_names_no_target_and_shares_the_name_space() {
+    let p = scheduled();
+    p.write(
+        "reports/self/mine/mine.yml",
+        "extends: month_end\nqueries: [sales]\noutput: {format: csv}\n\
+         schedules:\n\
+         \x20 - {name: mine_weekly, cron: \"0 7 * * *\"}\n\
+         \x20 - {name: other, report: month_end, cron: \"0 7 * * *\"}\n",
+    );
+    p.dre("validate", &[])
+        .failed()
+        .says("schedule `mine_weekly` is already declared")
+        .says("a report's `schedules:` entry runs that report");
+}

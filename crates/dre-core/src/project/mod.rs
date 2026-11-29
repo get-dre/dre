@@ -101,6 +101,7 @@ pub const REPORT_KEYS: &[&str] = &[
     "locale",
     "extends",
     "set",
+    "schedules",
 ];
 /// The report keys a report that uses `extends:` may set beside it.
 pub const EXTENDS_KEYS: &[&str] = &[
@@ -113,6 +114,7 @@ pub const EXTENDS_KEYS: &[&str] = &[
     "vars",
     "queries",
     "output",
+    "schedules",
 ];
 /// Declares the project's plugin packages, only in root dependencies.yml.
 const PLUGINS_KEY: &str = "plugins";
@@ -1586,6 +1588,7 @@ impl Loader {
         // A file used through `ref()` is shared SQL, not an unmanaged report.
         referenced.extend(self.check_refs(&found.sql, &found.macros, &sql_index, &project.templates.lookups));
         let mut reports = self.merge_reports(fragments);
+        let report_schedules = self.take_report_schedules(&mut reports);
 
         let mut built = Vec::new();
         let mut extending = Vec::new();
@@ -1656,7 +1659,8 @@ impl Loader {
         }
         resolved.sort_by(|a, b| a.name.cmp(&b.name));
         project.reports = resolved;
-        self.schedule_select = scope::schedule_selection(&schedule_files, self.opts.schedule.as_deref());
+        self.schedule_select = scope::schedule_selection(&schedule_files, self.opts.schedule.as_deref())
+            .or_else(|| schedules::owner(&report_schedules, self.opts.schedule.as_deref()));
         let defer_scope =
             scope::needs_parse(self.opts.select.as_deref()) || scope::schedules_need_parse(&schedule_files);
         if !defer_scope {
@@ -1700,6 +1704,7 @@ impl Loader {
         let schedule_catalog = (!unbuilt_reports.is_empty()).then(|| self.selection_catalog(&project));
         project.schedules = self.parse_schedules(
             &schedule_files,
+            report_schedules,
             schedule_catalog.as_ref().unwrap_or(&project),
             &broken_timings,
             &unbuilt_reports,
