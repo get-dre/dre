@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review/check JDBC runtime dependencies: exact jars, SHA-256 and Apache-2.0-compatible licences.
+"""Review/check JDBC runtime dependencies: exact jars, SHA-256 and GPL-compatible licences.
 
 Run `jdbc_dependencies.py sync` after a dependency update, then review dependencies.lock.json.
 MAVEN and MAVEN_REPO_LOCAL optionally select a local Maven executable/cache.
