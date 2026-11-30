@@ -2,7 +2,9 @@
 """Fail closed unless a release source passed master CI and its archive is attested.
 
 A core patch tag (v0.13.5) may also come from its release branch (release/0.13), cut from the
-last stable tag once master holds the next minor.
+last stable tag once master holds the next minor. CI runs there by hand
+(`gh workflow run ci.yml --ref release/0.13`): a push trigger on release branches would make
+ci.yml look like a release workflow to zizmor's cache-poisoning audit.
 """
 import functools
 import hashlib
@@ -28,14 +30,14 @@ def branches(tag):
 @functools.lru_cache(maxsize=None)
 def release_commit(repo, ref, tag=None):
     sha = api(f'repos/{repo}/commits/{quote(ref, safe="")}')['sha']
-    runs = api(f'repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&per_page=100')['workflow_runs']
+    runs = api(f'repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100')['workflow_runs']
     for branch in branches(tag or ref):
         comparison = api(f'repos/{repo}/compare/{sha}...{branch}')
         if comparison['status'] in ('ahead', 'identical') and any(
-                r['head_sha'] == sha and r['head_branch'] == branch and r['event'] == 'push'
-                and r['conclusion'] == 'success' for r in runs):
+                r['head_sha'] == sha and r['head_branch'] == branch and r['conclusion'] == 'success'
+                and r['event'] == ('push' if branch == 'master' else 'workflow_dispatch') for r in runs):
             return sha
-    raise ValueError(f'{ref}: commit {sha} has no successful push CI on {" or ".join(branches(tag or ref))}')
+    raise ValueError(f'{ref}: commit {sha} has no successful CI on {" or ".join(branches(tag or ref))}')
 
 
 def verify_archive(repo, tag, name, body, checksum):
