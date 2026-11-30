@@ -3,8 +3,8 @@
 #
 #   curl -fsSL https://getdre.com/install.sh | sh
 #
-# DRE_VERSION     the release to install, e.g. v0.0.1-alpha (default: the newest, pre-releases
-#                 included)
+# DRE_VERSION     the release to install, e.g. v0.13.4 or v0.14.0-alpha.1 (default: the newest
+#                 stable release)
 # DRE_INSTALL_DIR where to put dre (default: ~/.local/bin)
 # GITHUB_TOKEN    sent to GitHub's API when finding the newest release, for its higher rate limit
 #
@@ -46,13 +46,13 @@ fi
 
 tag="${DRE_VERSION:-}"
 if [ -z "$tag" ]; then
-  # GitHub's "latest release" skips pre-releases, so take the newest v* tag from the list. The
-  # repository also releases its plugins (duckdb-v1.0.0, ...), which can fill whole pages.
+  # Take the newest stable v* tag (no -alpha/-rc suffix) from the list. The repository also
+  # releases its plugins (duckdb-v1.0.0, ...), which can fill whole pages.
   page=1
   while [ -z "$tag" ] && [ "$page" -le 10 ]; do
     list="$(api "https://api.github.com/repos/$repo/releases?per_page=100&page=$page")" ||
       fail "can't list the releases of $repo from GitHub's API. A valid GITHUB_TOKEN raises its rate limit; DRE_VERSION (e.g. DRE_VERSION=v0.8.0) skips the lookup"
-    tag="$(printf '%s\n' "$list" | sed -n 's/.*"tag_name": *"\(v[^"]*\)".*/\1/p' | head -n 1)"
+    tag="$(printf '%s\n' "$list" | sed -n 's/.*"tag_name": *"\(v[0-9][0-9.]*\)".*/\1/p' | head -n 1)"
     case "$list" in
       *'"tag_name"'*) ;;
       *)
