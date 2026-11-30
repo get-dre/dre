@@ -35,6 +35,27 @@ class ReleaseTrust(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             trust.release_commit('get-dre/dre', 'csv-v1.0.0')
 
+    def test_core_patch_tags_may_come_from_their_release_branch(self):
+        def api(path):
+            if '/commits/' in path:
+                return {'sha': 'a' * 40}
+            if '/compare/' in path:
+                return {'status': 'ahead' if path.endswith(on) else 'diverged'}
+            return {'workflow_runs': [{'head_sha': 'a' * 40, 'head_branch': on, 'event': 'push',
+                                       'conclusion': 'success'}]}
+        with patch.object(trust, 'api', side_effect=api):
+            for tag, on, accepted in [
+                ('v0.13.5', 'release/0.13', True), ('v0.13.5', 'master', True),
+                ('v0.13.5', 'release/0.12', False), ('csv-v1.0.1', 'release/0.13', False),
+            ]:
+                with self.subTest(tag=tag, on=on):
+                    trust.release_commit.cache_clear()
+                    if accepted:
+                        self.assertEqual(trust.release_commit('get-dre/dre', 'a' * 40, tag), 'a' * 40)
+                    else:
+                        with self.assertRaises(ValueError):
+                            trust.release_commit('get-dre/dre', 'a' * 40, tag)
+
     def test_archive_requires_matching_workflow_tag_commit_and_checksum(self):
         with patch.object(trust, 'release_commit', return_value='a' * 40), \
              patch.object(trust.subprocess, 'run') as run:
