@@ -69,7 +69,8 @@ exit: 0
       "code": "schedule-no-time",
       "message": "schedule `ops_tag_monthly`: no time of day is given, so it fires at 00:00 in its timezone; set `at: \"HH:MM\"` to say when",
       "file": "schedules.yml",
-      "line": 4
+      "line": 4,
+      "report": null
     }
   ],
   "compiled": [

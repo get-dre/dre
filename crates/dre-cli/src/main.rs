@@ -697,9 +697,7 @@ fn validate(ctx: &Context, a: ValidateArgs, printer: &output::Printer) -> ExitCo
         }
     }
     // `--strict`: warnings count as errors.
-    let verdict =
-        |diags: &dre_core::Diagnostics| !diags.has_errors() && !(a.strict && diags.warning_count() > 0);
-    let mut ok = verdict(&diags);
+    let mut ok = !diags.has_errors() && !(a.strict && diags.warning_count() > 0);
     // `--json --live`: the live checks go into the one document, so they run before it prints.
     let mut live_exit = 0;
     if a.json
@@ -708,7 +706,8 @@ fn validate(ctx: &Context, a: ValidateArgs, printer: &output::Printer) -> ExitCo
         && let Some(p) = &project
     {
         live_exit = live_check_diagnostics(ctx, p, selector.clone(), a.set.clone(), &a.project, &mut diags);
-        ok = verdict(&diags);
+        // As without `--json`, `--strict` doesn't apply to the live checks' warnings.
+        ok = !diags.has_errors();
     }
     let report = Validation {
         ok,
@@ -1130,6 +1129,11 @@ fn live_check_diagnostics(
             Some(o.report.clone()),
             message,
         ));
+    }
+    // A cancelled check with no failed Binding still fails the document.
+    if summary.failed() && !diags.has_errors() {
+        let code = summary.error_code().map_or(Code::RunFailed, |c| core_code(&c));
+        diags.error(code, None, None, "the live check didn't finish");
     }
     summary.exit_code()
 }

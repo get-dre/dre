@@ -300,7 +300,8 @@ one report. With `--live`, stdout still holds this one document: the live checks
 offline checks pass, and each Binding that fails one adds an error with code `live-check-failed`
 (its message names the Set and each failing file and line), each warning they raise one with
 `live-check-warning`, both with `report` set and `file` set to that report's YAML. They count in
-`ok`, `errors` and `warnings`, and the exit code is the same as without `--json`.
+`ok`, `errors` and `warnings` (`--strict` doesn't apply to live warnings), and the exit code
+is the same as without `--json`.
 
 Every JSON log event emitted by `--log-format json` carries
 `"schema_version": "dre/events/v1"`, `event` and an RFC 3339 `ts`. A `binding_end` event uses
