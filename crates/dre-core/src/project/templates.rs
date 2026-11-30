@@ -50,6 +50,7 @@ impl Loader {
                         message: p.message.clone(),
                         file: Some(p.file.clone()),
                         line: p.line,
+                        report: Some(project.reports[ri].name.clone()),
                         plugin: None,
                     };
                     let errs = project

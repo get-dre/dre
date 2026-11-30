@@ -120,3 +120,88 @@ fn live_checks_accept_selectors() {
         .says("1 succeeded, 0 failed");
     p.dre("validate", &["--live"]).failed();
 }
+
+#[test]
+fn json_holds_live_failures_as_diagnostics_in_one_document() {
+    let p = project(&[
+        ("reports/ops/good/good.yml", "queries: [g]\n"),
+        ("reports/ops/good/g.sql", "select id from accounts"),
+        ("reports/fin/bad/bad.yml", "queries: [b]\n"),
+        ("reports/fin/bad/b.sql", "select missing_col from accounts"),
+    ]);
+    let r = p.dre("validate", &["--json", "--live"]);
+    assert_eq!(r.code, 1, "stdout:\n{}\nstderr:\n{}", r.stdout, r.stderr);
+    let v: serde_json::Value = serde_json::from_str(&r.stdout)
+        .unwrap_or_else(|e| panic!("stdout is one JSON document ({e}):\n{}", r.stdout));
+    assert_eq!(v["schema_version"], "dre/validate/v1");
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["errors"], 1, "{v:#}");
+    let live: Vec<&serde_json::Value> = v["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "live-check-failed")
+        .collect();
+    assert_eq!(live.len(), 1, "{v:#}");
+    let d = live[0];
+    assert_eq!(d["severity"], "error");
+    assert_eq!(d["report"], "bad");
+    assert_eq!(d["file"], "reports/fin/bad/bad.yml");
+    let msg = d["message"].as_str().unwrap();
+    assert!(
+        msg.contains("reports/fin/bad/b.sql:1") && msg.contains("missing_col"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn json_with_live_checks_that_pass_is_ok() {
+    let p = project(&[
+        ("reports/ops/good/good.yml", "queries: [g]\n"),
+        ("reports/ops/good/g.sql", "select id from accounts"),
+    ]);
+    let r = p.dre("validate", &["--json", "--live"]);
+    r.ok();
+    let v: serde_json::Value = serde_json::from_str(&r.stdout)
+        .unwrap_or_else(|e| panic!("stdout is one JSON document ({e}):\n{}", r.stdout));
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["errors"], 0);
+}
+
+#[test]
+fn json_without_live_leaves_diagnostics_unattributed() {
+    let p = project(&[
+        ("reports/fin/bad/bad.yml", "queries: [b]\n"),
+        ("reports/fin/bad/b.sql", "select missing_col from accounts"),
+    ]);
+    let r = p.dre("validate", &["--json"]);
+    r.ok();
+    let v: serde_json::Value = serde_json::from_str(&r.stdout).unwrap();
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["diagnostics"], serde_json::json!([]));
+}
+
+#[test]
+fn json_holds_live_warnings_with_their_report() {
+    let p = project(&[
+        ("reports/ops/fx/fx.yml", "queries: [q]\nprofile: fx\n"),
+        ("reports/ops/fx/q.sql", "rows 1"),
+    ]);
+    let r = p.dre_env(
+        "validate",
+        &["--json", "--live"],
+        &[("DRE_FIXTURE_MODE", "no_check")],
+    );
+    r.ok();
+    let v: serde_json::Value = serde_json::from_str(&r.stdout)
+        .unwrap_or_else(|e| panic!("stdout is one JSON document ({e}):\n{}", r.stdout));
+    assert_eq!(
+        (v["ok"].clone(), v["warnings"].clone()),
+        (true.into(), 1.into()),
+        "{v:#}"
+    );
+    let d = &v["diagnostics"][0];
+    assert_eq!(d["code"], "live-check-warning");
+    assert_eq!(d["report"], "fx");
+    assert!(d["message"].as_str().unwrap().starts_with("not checkable"), "{d}");
+}

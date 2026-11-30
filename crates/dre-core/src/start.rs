@@ -336,6 +336,7 @@ pub fn run(ctx: &Context, mut req: RunRequest, console: &mut dyn Console) -> Sta
             message: format!("{count} other {reports} errors; run dre validate"),
             file: None,
             line: None,
+            report: None,
             plugin: None,
         });
     }

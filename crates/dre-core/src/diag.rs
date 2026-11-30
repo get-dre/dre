@@ -23,6 +23,8 @@ pub struct Diagnostic {
     /// Path relative to the project root, or absolute for files outside it (profiles.yml).
     pub file: Option<PathBuf>,
     pub line: Option<usize>,
+    /// The report it's about, when it's about one report (`validate --live` failures).
+    pub report: Option<String>,
     /// The plugin an `undeclared-plugin` error is about, so the CLI can look it up in DRE's
     /// registry.
     #[serde(skip)]
@@ -71,6 +73,7 @@ impl Diagnostics {
             message: message.into(),
             file,
             line,
+            report: None,
             plugin: None,
         });
     }
@@ -88,6 +91,7 @@ impl Diagnostics {
             message: message.into(),
             file,
             line,
+            report: None,
             plugin: None,
         });
     }
@@ -137,6 +141,7 @@ mod tests {
             message: "boom".to_string(),
             file: Some(PathBuf::from(file)),
             line,
+            report: None,
             plugin: None,
         }
     }

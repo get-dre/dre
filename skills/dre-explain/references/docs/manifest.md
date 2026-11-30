@@ -247,7 +247,8 @@ var the run used, the run date and timezone, the command's parameters, the statu
 `failed`, `cancelled` when Ctrl-C or a termination signal stopped it, `timed_out` when its timeout
 expired) and any error,
 each result set (rows, columns and the `connection` it came from), each output file (`path`, relative to the project root, or to
-the target path when that's outside the project), each delivery (its profile, `type`, `target`
+the target path when that's outside the project: `target/run/<report>/...` with the default
+target path, `run/<report>/...` with one outside the project), each delivery (its profile, `type`, `target`
 and `status`: `delivered`, `not_delivered` for a `{deliver: false}` entry, or `failed`), schema
 drift, the resolved
 `target_path`, and `manifest_checksum`: the SHA-256 of manifest bytes written by the caller,
@@ -292,6 +293,15 @@ xlsx template.
 `compiled` holds the selected Binding plans. Each plan exposes its outputs only through
 `outputs[]`, with each output's own `format`, `output` path and `destinations`.
 
+Each diagnostic has `severity` (`error` or `warning`), `code` (see the
+[error codes reference](reference-error-codes.md)), `message`, `file` (relative to the project
+root, or null), `line` (or null) and `report`: the report it's about, or null when it isn't about
+one report. With `--live`, stdout still holds this one document: the live checks run after the
+offline checks pass, and each Binding that fails one adds an error with code `live-check-failed`
+(its message names the Set and each failing file and line), each warning they raise one with
+`live-check-warning`, both with `report` set and `file` set to that report's YAML. They count in
+`ok`, `errors` and `warnings`, and the exit code is the same as without `--json`.
+
 Every JSON log event emitted by `--log-format json` carries
 `"schema_version": "dre/events/v1"`, `event` and an RFC 3339 `ts`. A `binding_end` event uses
 the same lifecycle status as that Binding's run results: `succeeded`, `failed`, `compiled`,
@@ -320,6 +330,10 @@ each `dre history --output json` entry (`dre/history/v1`); the same compatibilit
 - Removing, renaming or re-typing a field, or changing what a field means, bumps it: in a minor
   DRE release before 1.0, a major one after. Check `schema_version` and refuse one you don't
   support.
+
+> **Changed in 0.14.** Validation diagnostics gain `report`, and `dre validate --json --live`
+> puts the live check results in the document instead of printing them after it. Both are
+> additive: the version stays `dre/validate/v1`.
 
 > **Changed in 0.12.** Manifest v4 removes Binding-level `output` and `destinations` aliases;
 > read `outputs[]` and each output's destinations instead. Validation's `compiled[]` plans

@@ -697,7 +697,19 @@ fn validate(ctx: &Context, a: ValidateArgs, printer: &output::Printer) -> ExitCo
         }
     }
     // `--strict`: warnings count as errors.
-    let ok = !diags.has_errors() && !(a.strict && diags.warning_count() > 0);
+    let verdict =
+        |diags: &dre_core::Diagnostics| !diags.has_errors() && !(a.strict && diags.warning_count() > 0);
+    let mut ok = verdict(&diags);
+    // `--json --live`: the live checks go into the one document, so they run before it prints.
+    let mut live_exit = 0;
+    if a.json
+        && a.live
+        && ok
+        && let Some(p) = &project
+    {
+        live_exit = live_check_diagnostics(ctx, p, selector.clone(), a.set.clone(), &a.project, &mut diags);
+        ok = verdict(&diags);
+    }
     let report = Validation {
         ok,
         project: project.as_ref(),
@@ -715,10 +727,14 @@ fn validate(ctx: &Context, a: ValidateArgs, printer: &output::Printer) -> ExitCo
         // No project to check: missing or unreadable dre_project.yml.
         return exit::not_started();
     }
+    if live_exit != 0 {
+        return ExitCode::from(live_exit);
+    }
     if !ok {
         return exit::failed();
     }
     if a.live
+        && !a.json
         && let Some(project) = project
     {
         return validate_live(ctx, &project, selector, a.set, &a.project, printer.clone());
@@ -998,15 +1014,14 @@ fn compile(ctx: &Context, a: CompileArgs, mut printer: output::Printer) -> ExitC
     ExitCode::from(summary.exit_code())
 }
 
-fn validate_live(
+/// What `validate --live` runs: the selection in check mode.
+fn live_options(
     ctx: &Context,
-    project: &dre_core::project::Project,
     selector: Option<String>,
     set: Option<String>,
     p: &ProjectArgs,
-    mut printer: output::Printer,
-) -> ExitCode {
-    let opts = dre_core::run::RunOptions {
+) -> dre_core::run::RunOptions {
+    dre_core::run::RunOptions {
         selector,
         set,
         target: p.target.clone(),
@@ -1016,7 +1031,18 @@ fn validate_live(
         timezone: p.timezone(ctx.env()),
         mode: dre_core::run::Mode::check(),
         ..Default::default()
-    };
+    }
+}
+
+fn validate_live(
+    ctx: &Context,
+    project: &dre_core::project::Project,
+    selector: Option<String>,
+    set: Option<String>,
+    p: &ProjectArgs,
+    mut printer: output::Printer,
+) -> ExitCode {
+    let opts = live_options(ctx, selector, set, p);
     let summary = dre_core::run::run(ctx, project, &opts, &mut printer);
     if let Some(e) = &summary.error {
         printer.error(&e.message);
@@ -1024,6 +1050,88 @@ fn validate_live(
     }
     printer.finish("validate --live");
     ExitCode::from(summary.exit_code())
+}
+
+/// Collects a quiet live check's warnings, each with the report it came from.
+#[derive(Default)]
+struct LiveWarnings {
+    report: Option<String>,
+    warnings: Vec<(Option<String>, String)>,
+}
+
+impl dre_core::engine::EventSink for LiveWarnings {
+    fn event(&mut self, e: dre_core::engine::RunEvent) {
+        use dre_core::engine::RunEvent;
+        match e {
+            RunEvent::BindingStart { report, .. } => self.report = Some(report),
+            RunEvent::Warn(w) => self.warnings.push((self.report.clone(), w.trim().to_string())),
+            RunEvent::Block(events) => {
+                for e in events {
+                    self.event(e);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `validate --json --live`: checks the selection quietly and adds each failed Binding (an
+/// error) and each warning to `diags`, with its report and the report's file. Returns the
+/// check's exit code, as `validate --live` exits.
+fn live_check_diagnostics(
+    ctx: &Context,
+    project: &dre_core::project::Project,
+    selector: Option<String>,
+    set: Option<String>,
+    p: &ProjectArgs,
+    diags: &mut dre_core::Diagnostics,
+) -> u8 {
+    let opts = live_options(ctx, selector, set, p);
+    let mut sink = LiveWarnings::default();
+    let summary = dre_core::run::run(ctx, project, &opts, &mut sink);
+    if let Some(e) = &summary.error {
+        diags.error(core_code(&e.code), None, None, e.message.clone());
+    }
+    let about = |severity, code, report: Option<String>, message| dre_core::Diagnostic {
+        severity,
+        code,
+        message,
+        file: report
+            .as_deref()
+            .and_then(|r| project.report(r))
+            .map(|r| r.file.clone()),
+        line: None,
+        report,
+        plugin: None,
+    };
+    for (report, w) in sink.warnings {
+        diags.push(about(
+            dre_core::Severity::Warning,
+            Code::LiveCheckWarning,
+            report,
+            w,
+        ));
+    }
+    for o in summary.outcomes.iter().filter(|o| {
+        matches!(
+            o.status,
+            dre_core::run::Status::Error | dre_core::run::Status::Cancelled | dre_core::run::Status::TimedOut
+        )
+    }) {
+        let set = o.set.as_ref().map(|s| format!(", Set `{s}`")).unwrap_or_default();
+        let message = format!(
+            "report `{}`{set} failed the live check: {}",
+            o.report,
+            o.error.as_deref().unwrap_or("failed")
+        );
+        diags.push(about(
+            dre_core::Severity::Error,
+            Code::LiveCheckFailed,
+            Some(o.report.clone()),
+            message,
+        ));
+    }
+    summary.exit_code()
 }
 
 /// `-s` values (joined: space means union) or the positional selector.
