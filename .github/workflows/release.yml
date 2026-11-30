@@ -81,11 +81,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require master and passing CI
+      - name: Require master (or the tag's release branch) and passing CI
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/release_trust.py "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: python3 .github/scripts/release_trust.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$TAG"
       - id: plan
         shell: bash  # with pipefail: a rejected tag fails here, not in the build
         run: python3 .github/scripts/release_plan.py "$TAG" | tee -a "$GITHUB_OUTPUT"
