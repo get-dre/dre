@@ -1,7 +1,7 @@
 ---
 name: dre-explain
 description: Explain DRE in plain words - what it can do for the user's goal, what a report's YAML will do when it runs, and what an option does, with its default, choices and a recommendation. Read-only, it changes no file. Use when the user asks "what can dre do", "what does this report do", "what happens if I run this", "what does for_each / hold / on_empty mean", "which should I pick", or another DRE skill needs an option explained. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
-license: Apache-2.0
+license: GPL-3.0-only
 metadata:
   version: "5.6.0"
   dre: ">=0.9.0, <0.15.0"

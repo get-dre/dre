@@ -24,7 +24,7 @@ it on a pull request that doesn't change that language's dependencies (see `mode
 published against unchanged lockfiles isn't that pull request's doing. Pushes to master, the
 weekly run and releases always use fail. Licences, sources and the exceptions file always fail.
 
-Licences: deny.toml's `licenses.allow` (compatible with Apache-2.0) applies to the Rust crates
+Licences: deny.toml's `licenses.allow` (compatible with GPL-3.0-only) applies to the Rust crates
 and, through go-licenses, to the Go modules; the Go exceptions are in
 .github/go-license-exceptions.toml.
 

@@ -13,7 +13,7 @@
   <a href="https://crates.io/crates/dre-cli"><img src="https://img.shields.io/crates/v/dre-cli?label=crates.io" alt="crates.io version"></a>
   <a href="https://github.com/get-dre/dre/actions/workflows/ci.yml"><img src="https://github.com/get-dre/dre/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
   <a href="https://pypi.org/project/dre-cli/"><img src="https://img.shields.io/pypi/dm/dre-cli?label=pypi%20downloads" alt="PyPI downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/get-dre/dre" alt="License: Apache-2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/get-dre/dre" alt="License: GPL-3.0"></a>
   <a href="https://getdre.com/docs/"><img src="https://img.shields.io/badge/docs-getdre.com-1d6fd8" alt="Documentation"></a>
 </p>
 
@@ -88,5 +88,6 @@ maintainer's approval.
 
 ## License
 
-This project is licensed under the [Apache License 2.0](LICENSE). Releases up to 0.13.3 were
-licensed under GPL-3.0-only.
+This project is licensed under the [GNU General Public License v3.0](LICENSE).
+
+A commercial license — for embedding DRE into a product or service you distribute to third parties, without GPL's copyleft obligations — is also available. Contact the maintainer for details.
