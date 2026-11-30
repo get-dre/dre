@@ -523,6 +523,12 @@ codes! {
     QueryFailed = "query-failed", Query,
         "A query failed on the database.",
         "The database rejected or failed a statement: a syntax error, a missing table, a permission. The message names the file and line.";
+    LiveCheckFailed = "live-check-failed", Query,
+        "A Binding failed `validate --live`.",
+        "`dre validate --live` checked a Binding's statements against its database without executing them, and the database rejected one, or the connection failed. The message names the Binding and each failing file and line; `dre validate --json --live` puts the report in the diagnostic's `report`.";
+    LiveCheckWarning = "live-check-warning", Query,
+        "`validate --live` warned about a Binding.",
+        "A warning raised while `dre validate --live` checked a Binding, such as a source plugin that can't check statements without running them. `dre validate --json --live` puts it in `diagnostics` with the report in `report`.";
     NoResultSet = "no-result-set", Config,
         "A query that makes a tab returned no result set.",
         "The query's last statement returned no rows to write (it created a view, set a variable). If it only prepares data for later queries, give it `tab: false` in the YAML.";

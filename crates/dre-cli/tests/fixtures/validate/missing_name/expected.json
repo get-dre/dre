@@ -13,7 +13,8 @@ exit: 2
       "code": "missing-field",
       "message": "missing required field `name`",
       "file": "dre_project.yml",
-      "line": null
+      "line": null,
+      "report": null
     }
   ],
   "compiled": [],

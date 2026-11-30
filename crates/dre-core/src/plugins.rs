@@ -432,6 +432,7 @@ pub fn check_uses(project: &crate::project::Project, env: &Env, diags: &mut crat
             ),
             file: u.file.clone(),
             line: u.line,
+            report: None,
             plugin: Some((*kind, name.clone())),
         });
     }

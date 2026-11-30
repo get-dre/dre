@@ -727,6 +727,18 @@ A data test returned failure rows.
 
 The test checked the saved query result and returned one or more failure rows. Fix the data or the test before continuing this Binding. dre run does not execute data tests.
 
+### live-check-failed
+
+A Binding failed `validate --live`.
+
+`dre validate --live` checked a Binding's statements against its database without executing them, and the database rejected one, or the connection failed. The message names the Binding and each failing file and line; `dre validate --json --live` puts the report in the diagnostic's `report`.
+
+### live-check-warning
+
+`validate --live` warned about a Binding.
+
+A warning raised while `dre validate --live` checked a Binding, such as a source plugin that can't check statements without running them. `dre validate --json --live` puts it in `diagnostics` with the report in `report`.
+
 ### no-data
 
 An output with `on_empty: fail` had no data.
