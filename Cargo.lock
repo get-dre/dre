@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "dre-cli"
-version = "0.13.4"
+version = "0.13.5"
 dependencies = [
  "anstyle",
  "anyhow",
@@ -2101,7 +2101,7 @@ dependencies = [
 
 [[package]]
 name = "dre-core"
-version = "0.13.4"
+version = "0.13.5"
 dependencies = [
  "arrow",
  "calamine",
