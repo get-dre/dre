@@ -41,8 +41,8 @@ class ReleaseTrust(unittest.TestCase):
                 return {'sha': 'a' * 40}
             if '/compare/' in path:
                 return {'status': 'ahead' if path.endswith(on) else 'diverged'}
-            return {'workflow_runs': [{'head_sha': 'a' * 40, 'head_branch': on, 'event': 'push',
-                                       'conclusion': 'success'}]}
+            return {'workflow_runs': [{'head_sha': 'a' * 40, 'head_branch': on, 'conclusion': 'success',
+                                       'event': 'push' if on == 'master' else 'workflow_dispatch'}]}
         with patch.object(trust, 'api', side_effect=api):
             for tag, on, accepted in [
                 ('v0.13.5', 'release/0.13', True), ('v0.13.5', 'master', True),

@@ -3,8 +3,7 @@ name: CI
 # Classify the complete diff before allocating build runners. Unknown changes run everything.
 on:
   push:
-    # release/X.Y: patch releases of an older minor (see release_trust.py).
-    branches: [master, 'release/**']
+    branches: [master]
   pull_request:
   # By hand, e.g. to run macOS and Windows on a branch: `gh workflow run ci.yml --ref <branch>`.
   workflow_dispatch:
