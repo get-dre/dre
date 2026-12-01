@@ -1,7 +1,7 @@
 ---
 name: dre
 description: Guide for DRE, the Declarative Reporting Engine (SQL in, formatted report files and headline messages out, delivered by email, Slack, Teams, S3, SFTP and more). Use when the user mentions dre or DRE without saying exactly what they need, e.g. "help me with dre", "what can dre do". Works out what's installed and what they want, then hands off to dre-install, dre-setup, dre-report, dre-run, dre-port, dre-explain, dre-ai or dre-upgrade. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
-license: Apache-2.0
+license: GPL-3.0-only
 metadata:
   version: "5.6.0"
   dre: ">=0.9.0, <0.15.0"

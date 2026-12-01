@@ -151,8 +151,8 @@ Project-URL: Documentation, https://getdre.com/docs/
 Project-URL: Source, https://github.com/{REPO}
 Project-URL: Changelog, https://github.com/{REPO}/releases
 Keywords: {','.join(package_readme.meta()['keywords'])}
-License: Apache-2.0
-Classifier: License :: OSI Approved :: Apache Software License
+License: GPL-3.0-only
+Classifier: License :: OSI Approved :: GNU General Public License v3 (GPLv3)
 {extra_classifiers}Requires-Python: >=3.8
 Description-Content-Type: text/markdown
 
