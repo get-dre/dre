@@ -2,7 +2,7 @@
 # the reason its licence is acceptable. The allowed licences are deny.toml's `licenses.allow`.
 #
 #   module  the module path (a prefix: its packages are skipped too)
-#   reason  why its licence is fine for DRE's Apache-2.0
+#   reason  why its licence is fine for DRE's GPL-3.0-only
 
 [[exception]]
 module = "github.com/apache/arrow/go/v12"

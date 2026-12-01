@@ -6,7 +6,7 @@
   "author": {"name": "get-dre"},
   "homepage": "https://github.com/get-dre/dre/tree/master/skills",
   "repository": "https://github.com/get-dre/dre",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-only",
   "keywords": ["dre", "reporting", "sql", "xlsx", "csv"],
   "skills": "./"
 }
