@@ -139,6 +139,22 @@ no deduplication and no escalation. A report that should say "revenue dropped" s
 the data shows it. Alerting on whether a run succeeded belongs to your orchestrator or the
 Platform.
 
+## A message with no queries
+
+A report with `queries: []` runs no SQL and opens no connection, so it can send a notice even
+when the warehouse is down. Its message reads `var()`, `run.*` and your macros; there are no
+`results`. Only `message` outputs work without queries: a file output needs a query to write.
+
+```yaml
+queries: []
+vars: {report: sales}
+output:
+  format: message
+  title: "{{ var('report') }} failed on {{ run.date.iso }}"
+  text: "The {{ var('report') }} report didn't run. Check its logs."
+  destination: {profile: ops_teams}
+```
+
 ## Components
 
 Some destination options take a list of structured blocks: Slack's `blocks:`, say. Such a list

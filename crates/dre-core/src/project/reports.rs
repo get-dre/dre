@@ -178,14 +178,6 @@ impl Loader {
             );
             return Vec::new();
         };
-        if items.is_empty() {
-            self.diags.error(
-                Code::MissingQueries,
-                Some(file.clone()),
-                q.line(),
-                format!("report `{}` has an empty `queries` list", r.name),
-            );
-        }
         let mut out = Vec::new();
         for item in items {
             if let Some(e) = self.query_entry(&r.name, item, &file, Names::Files(index)) {

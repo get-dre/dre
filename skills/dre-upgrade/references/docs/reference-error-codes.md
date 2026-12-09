@@ -375,7 +375,7 @@ A report that uses `extends:` has no `output:`.
 
 A report has no queries.
 
-A managed report needs a non-empty `queries:` list naming `.sql` files under `reports/`. A YAML file that only configures a report must name one that declares `queries:`.
+A managed report needs a `queries:` list naming `.sql` files under `reports/`. A YAML file that only configures a report must name one that declares `queries:`. `queries: []` makes a report with only `message` outputs: a file output needs at least one query.
 
 ### missing-target-entry
 
