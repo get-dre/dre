@@ -58,7 +58,16 @@ impl Loader {
                     }
                 }
             };
-            outputs.push(self.typed_output(m.clone(), &octx, file, &subset, used));
+            let o = self.typed_output(m.clone(), &octx, file, &subset, used);
+            if subset.is_empty() && !o.is_message() {
+                self.diags.error(
+                    Code::MissingQueries,
+                    at.clone(),
+                    None,
+                    format!("{octx}: a `{}` output has no queries to write; only a `message` output works without one", o.format),
+                );
+            }
+            outputs.push(o);
         }
         let mut seen = BTreeSet::new();
         for o in &outputs {

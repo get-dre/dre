@@ -277,7 +277,7 @@ codes! {
         "A report may be split over several YAML files, but each key is set in one of them only. Remove the key from one file.";
     MissingQueries = "missing-queries", Config,
         "A report has no queries.",
-        "A managed report needs a non-empty `queries:` list naming `.sql` files under `reports/`. A YAML file that only configures a report must name one that declares `queries:`.";
+        "A managed report needs a `queries:` list naming `.sql` files under `reports/`. A YAML file that only configures a report must name one that declares `queries:`. `queries: []` makes a report with only `message` outputs: a file output needs at least one query.";
     InvalidQueryName = "invalid-query-name", Config,
         "A query is named with a path or extension.",
         "`queries:` entries are bare `.sql` file names without folders or the extension: `orders`, not `reports/sales/orders.sql`.";

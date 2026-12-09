@@ -339,3 +339,35 @@ fn a_file_outputs_when_cant_read_outputs() {
         .failed()
         .says("a file output's `when` is decided before anything is delivered");
 }
+
+#[test]
+fn a_report_with_no_queries_sends_its_message_without_a_connection() {
+    let (p, rec) = project(
+        "queries: []\nvars: {name: sales}\noutput:\n  format: message\n  title: \"Report {{ var('name') }} failed\"\n  text: \"Check the {{ var('name') }} report.\"\n  destination: {profile: rec}\n",
+        &[],
+    );
+    without_sql(&p);
+    // A warehouse that can't be opened: a message-only report never connects.
+    std::fs::remove_file(p.path("data.duckdb")).unwrap();
+    std::fs::create_dir(p.path("data.duckdb")).unwrap();
+    p.dre("validate", &[]).ok();
+    p.dre("run", &["daily", "--var", "name=billing"]).ok();
+    assert_eq!(
+        p.read("target/run/daily/default/daily.md"),
+        "# Report billing failed\n\nCheck the billing report.\n"
+    );
+    assert_eq!(deliveries(&rec).len(), 1);
+}
+
+#[test]
+fn a_file_output_needs_a_query() {
+    let (p, _) = project("queries: []\noutput: {format: csv}\n", &[]);
+    without_sql(&p);
+    p.dre("validate", &[]).failed().says("has no queries");
+}
+
+fn without_sql(p: &TestProject) {
+    for (f, _) in [HEADLINE, SUMMARY, DETAIL] {
+        std::fs::remove_file(p.path(f)).unwrap();
+    }
+}
