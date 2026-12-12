@@ -3,8 +3,8 @@ name: dre-run
 description: Invoke this skill before DRE run or scheduling answers or CLI use, even quick questions about when a schedule fires. Validate, compile, test (dre test), build (dre build, where data tests gate delivery), preview, run and deliver DRE reports, confirming before production runs or real deliveries, and explain failures. Also retries failed rows, releases held deliveries, clears stale locks, prunes old runs, previews and reruns schedule firings, and wires DRE into an orchestrator (cron, Airflow, Databricks Jobs). Use when the user wants to run, test, build, preview or deliver a dre report, or asks why a run, validate or delivery failed. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
 license: GPL-3.0-only
 metadata:
-  version: "5.5.0"
-  dre: ">=0.9.0, <0.14.0"
+  version: "5.6.0"
+  dre: ">=0.9.0, <0.15.0"
 ---
 
 # Run, check and deliver DRE reports

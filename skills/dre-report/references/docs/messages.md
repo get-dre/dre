@@ -1,6 +1,6 @@
 ---
 title: "Messages"
-description: "Headline numbers to Slack, Teams, Google Chat and email, built from a report's own queries."
+description: "Send headline numbers to Slack, Microsoft Teams, Google Chat and email, built from a report's own queries, with conditional sending and number formatting."
 section: build-reports
 position: 4
 ---
@@ -138,6 +138,22 @@ Each run decides from its own results. DRE keeps nothing between runs: there's n
 no deduplication and no escalation. A report that should say "revenue dropped" says it every day
 the data shows it. Alerting on whether a run succeeded belongs to your orchestrator or the
 Platform.
+
+## A message with no queries
+
+A report with `queries: []` runs no SQL and opens no connection, so it can send a notice even
+when the warehouse is down. Its message reads `var()`, `run.*` and your macros; there are no
+`results`. Only `message` outputs work without queries: a file output needs a query to write.
+
+```yaml
+queries: []
+vars: {report: sales}
+output:
+  format: message
+  title: "{{ var('report') }} failed on {{ run.date.iso }}"
+  text: "The {{ var('report') }} report didn't run. Check its logs."
+  destination: {profile: ops_teams}
+```
 
 ## Components
 

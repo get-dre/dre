@@ -1,6 +1,6 @@
 ---
 title: "DRE practices"
-description: "The opinions DRE’s agent skills give, and the reasons behind them."
+description: "The rules DRE's agent skills follow, each with an ID such as SEC-1 or REP-2 and the reasoning behind it, so you can check the advice. Good for people too."
 section: build-reports
 position: 7
 ---

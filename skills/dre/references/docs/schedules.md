@@ -1,6 +1,6 @@
 ---
 title: "Schedules"
-description: "Name schedules in schedules.yml, share timings, see when they fire, and run them from your orchestrator."
+description: "Name schedules in schedules.yml, share timings, see when each one fires with dre schedule ls, and run them from cron, Airflow or any orchestrator you use."
 section: schedule-and-run
 position: 1
 ---
@@ -51,6 +51,25 @@ A selector schedule runs every declared Binding of each matching report, not onl
 Set. A `report` schedule without `set` likewise covers every Binding of that report; `set`
 only belongs with `report`. Inspect the resolved Bindings with `dre ls --schedule finance_daily`
 before delivery.
+
+## Schedules in the report's YAML
+
+A report can also list its own schedules under `schedules:`. Each entry is a `schedules.yml` entry
+without `report:` or `select:`: it runs that report, and `set:` picks one of its Sets.
+
+```yaml
+# reports/finance/sales_summary/sales_summary.yml
+queries: [summary]
+output: {format: xlsx}
+schedules:
+  - {name: sales_daily, cron: "0 7 * * *", timezone: Australia/Sydney}
+```
+
+These schedules are listed in `dre schedule ls` and `manifest.json` like `schedules.yml`
+entries, and `dre run --schedule sales_daily` runs them the same way. Names are unique across
+the project, `schedules.yml` included. When `schedules.yml` also has an entry for the same
+report, both are kept and listed separately (the `schedules.yml` ones first). A report that uses
+[`extends:`](extends.md) never takes its base's schedules.
 
 ## See when schedules fire
 

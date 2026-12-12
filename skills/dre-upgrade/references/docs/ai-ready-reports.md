@@ -1,6 +1,6 @@
 ---
 title: "AI-ready reports"
-description: "Turn reviewed report logic and upstream documentation into trustworthy context for AI."
+description: "Turn reviewed report SQL, declared inputs and upstream table documentation, from dbt or any well-documented pipeline, into trustworthy context for AI."
 section: build-reports
 position: 8
 ---

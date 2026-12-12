@@ -1,6 +1,6 @@
 ---
 title: "Sources reference"
-description: "Every key of a sources declaration: sources, tables and columns, as in dbt."
+description: "Every key of a sources declaration in dbt's sources format: sources, tables and columns, plus the profile key DRE adds to pick each source's connection."
 section: reference
 position: 9
 ---
@@ -16,7 +16,7 @@ Where: any project YAML file with a top-level `sources:` key, e.g. `sources/<nam
 For editor autocomplete and validation, add this as the first line of the file ([editor setup](editor-setup.md)):
 
 ```yaml
-# yaml-language-server: $schema=https://getdre.com/schemas/v0.13/sources.schema.json
+# yaml-language-server: $schema=https://getdre.com/schemas/v0.14/sources.schema.json
 ```
 
 For copyable examples and common errors, see [Sources](sources.md). The [glossary](glossary.md) defines DRE's terms.

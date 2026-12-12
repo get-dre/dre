@@ -1,6 +1,6 @@
 ---
 title: "PDF and HTML documents"
-description: "The html and pdf formats: a branded document from a Jinja HTML + CSS template, with no browser."
+description: "Build branded PDF and HTML reports from SQL with DRE's html and pdf formats: a Jinja HTML and CSS template, rendered to PDF without a browser."
 section: plugins
 position: 14
 ---
