@@ -186,8 +186,10 @@ For SAS estates, read `references/inventory.md`, "SAS programs", and inventory t
    then explain in a few lines: which reports are easy, which are hard and why,
    which look like one report with Sets (REP-4), and anything that can't be read (`.rpt`, a data
    export). Say the effort is an estimate from the file, not a promise.
-4. Ask which report to port first, recommending the first in the suggested order (PORT-3), as
-   the reply's only question: missing files and database access wait until that report's turn.
+4. End the reply by asking which report to port first, recommending the first in the suggested
+   order (PORT-3): "Which report should we port first? I'd start with X, because ...". Make it
+   the reply's only question, even when the user asked where to start: a reference export,
+   missing files and database access wait until that report's turn.
    Port one at a time: finish each with its validation assessment before the next.
 
 ### Step 5: read the report, and say back what you found
