@@ -1,6 +1,6 @@
 ---
 title: "Build on another report with extends:"
-description: "Reuse a reviewed report's queries with extends: filter, group, pick, rename, sort and limit them, give the result its own output, and bundle several reports into one."
+description: "Reuse a reviewed report's queries with extends: filter, group, sort and rename them, give the result its own output, or bundle several reports."
 section: build-reports
 position: 12
 ---

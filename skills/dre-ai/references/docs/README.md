@@ -28,7 +28,7 @@ Queries, outputs, templates, lookups and messages.
 - [Project configuration](project-configuration.md): Use dre_project.yml to share defaults across reports: the connection profile, outputs, folder config, report and Set overrides, and limits on template queries.
 - [Tested examples](examples.md): Complete, copyable projects with checked output: Excel, bank files, Sets, messages, SFTP, cloud storage, warehouses and password-protected statements.
 - [Moving from SAS, SSRS or Crystal](moving-from-ssrs-or-crystal.md): Migrate reporting from SAS, SSRS, Crystal or SQL with dre-port: dependency assessment, database SQL, business-rule validation and optional output parity.
-- [Build on another report with extends:](extends.md): Reuse a reviewed report's queries with extends: filter, group, pick, rename, sort and limit them, give the result its own output, and bundle several reports into one.
+- [Build on another report with extends:](extends.md): Reuse a reviewed report's queries with extends: filter, group, sort and rename them, give the result its own output, or bundle several reports.
 
 ## Connect
 
