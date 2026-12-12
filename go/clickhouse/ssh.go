@@ -121,6 +121,8 @@ func (t *tunnel) dialer(tlsConf *tls.Config) func(ctx context.Context, addr stri
 			t.drop(client)
 			return nil, fmt.Errorf("the SSH bastion can't reach %s: %v", addr, err)
 		}
+		// The channel can't take deadlines and the driver (2.52+) fails on the error: ignore them.
+		c = noDeadline{c}
 		if tlsConf == nil {
 			return c, nil
 		}
@@ -136,6 +138,13 @@ func (t *tunnel) dialer(tlsConf *tls.Config) func(ctx context.Context, addr stri
 		return tc, nil
 	}
 }
+
+// noDeadline is a net.Conn whose deadlines are no-ops (an SSH channel supports none).
+type noDeadline struct{ net.Conn }
+
+func (noDeadline) SetDeadline(time.Time) error      { return nil }
+func (noDeadline) SetReadDeadline(time.Time) error  { return nil }
+func (noDeadline) SetWriteDeadline(time.Time) error { return nil }
 
 func (t *tunnel) closeIfSet() {
 	if t == nil {
