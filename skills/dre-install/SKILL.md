@@ -3,7 +3,7 @@ name: dre-install
 description: Install DRE (the `dre` CLI, the Declarative Reporting Engine) on macOS, Linux or Windows, from nothing to a working `dre --version`. Use when the user says "install dre", "set up dre from scratch", gets "command not found" for dre, or another DRE skill finds dre missing. Covers the install script, Homebrew, Scoop, uv, pipx and pip, recommends one, and fixes PATH and Python problems.
 license: GPL-3.0-only
 metadata:
-  version: "5.6.0"
+  version: "5.6.1"
   dre: ">=0.9.0, <0.15.0"
 ---
 
@@ -26,7 +26,8 @@ You take the user from no `dre` to a working one. This is the only DRE skill tha
   else". When they aren't (a table, a recipient, a layout), ask for free text and give an
   example answer. When the choice changes the YAML, show the few lines each option would write.
 - **Several open decisions?** List them in a line each if that helps, but ask only the first
-  one, and the next after the user answers. A summary at the end of a step is no exception.
+  one, and the next after the user answers. A summary at the end of a step is no exception, nor
+  is a confirmation: asking leave to edit a profile is that reply's one question.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.

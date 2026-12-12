@@ -3,7 +3,7 @@ name: dre-port
 description: Guided migration of reporting to DRE from SAS source (.sas and dependencies), SSRS/Power BI paginated (.rdl), Crystal definition exports or SQL. Inventories dependencies and semantic gaps, translates supported logic to database SQL and tabular outputs, and validates against business expectations or optional CSV/XLSX reference outputs. Use when porting legacy reports, assessing a folder, or checking output differences. SAS execution and binary Crystal .rpt import are outside this workflow. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
 license: GPL-3.0-only
 metadata:
-  version: "5.6.0"
+  version: "5.6.1"
   dre: ">=0.9.0, <0.15.0"
 ---
 
@@ -84,7 +84,8 @@ shell, then tell me and I'll check it's set without showing it."
   else". When they aren't (a table, a recipient, a layout), ask for free text and give an
   example answer. When the choice changes the YAML, show the few lines each option would write.
 - **Several open decisions?** List them in a line each if that helps, but ask only the first
-  one, and the next after the user answers. A summary at the end of a step is no exception.
+  one, and the next after the user answers. A summary at the end of a step is no exception, nor
+  is a confirmation: asking leave to edit a profile is that reply's one question.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.
@@ -181,11 +182,13 @@ For SAS estates, read `references/inventory.md`, "SAS programs", and inventory t
 2. Run `python3 <skill>/scripts/inventory.py <folder> [--subscriptions <csv>]`. It prints a table
    (sources, datasets, parameters, groups, subscriptions, an effort S/M/L/XL with the reasons),
    candidate Sets (near-duplicates) and a suggested order.
-3. Show the table, then explain in a few lines: which reports are easy, which are hard and why,
+3. Show the whole table (every report with its sources, parameters, subscriptions and effort),
+   then explain in a few lines: which reports are easy, which are hard and why,
    which look like one report with Sets (REP-4), and anything that can't be read (`.rpt`, a data
    export). Say the effort is an estimate from the file, not a promise.
-4. Ask which report to port first, recommending the first in the suggested order (PORT-3). Port
-   one at a time: finish each with its validation assessment before the next.
+4. Ask which report to port first, recommending the first in the suggested order (PORT-3), as
+   the reply's only question: missing files and database access wait until that report's turn.
+   Port one at a time: finish each with its validation assessment before the next.
 
 ### Step 5: read the report, and say back what you found
 
