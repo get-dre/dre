@@ -37,7 +37,7 @@ Search this index for the question's terms, then open the linked page. These loc
 - [Tested examples](docs/examples.md): Complete, copyable projects with checked output: Excel, bank files, Sets, messages, SFTP, cloud storage, warehouses and password-protected statements.
 - [Moving from SAS, SSRS or Crystal](docs/moving-from-ssrs-or-crystal.md): Migrate reporting from SAS, SSRS, Crystal or SQL with dre-port: dependency assessment, database SQL, business-rule validation and optional output parity.
   Terms/options: `Format`, `IIf`, `ROLLUP`, `dre-port`, `for_each`, `on_empty`, `run.date`, `schedules.yml`, `var_schema`.
-- [Build on another report with extends:](docs/extends.md): Reuse a reviewed report's queries with extends: filter, group, pick, rename, sort and limit them, give the result its own output, and bundle several reports into one.
+- [Build on another report with extends:](docs/extends.md): Reuse a reviewed report's queries with extends: filter, group, sort and rename them, give the result its own output, or bundle several reports.
   Terms/options: `anchor`, `as:`, `autofit`, `between`, `columns`, `columns:`, `contains`, `data_tests`, `default_set`, `depends_on.reports`, `description`, `extends-chain`, `extends:`, `format:`, `group_by`, `header`, `in`, `is_null`, `limit`, `manifest.json`, `measures`, `meta`, `missing-output`, `name`, `name:`, `not_in`, `not_null`, `on_empty`, `or`, `output`, `output:`, `profile`, `queries`, `queries:`, `revenue`, `schedules`, `schedules.yml`, `schedules:`, `secret_columns`, `set`, `set:`, `sort`, `style`, `tab`, `tab_name`, `tags`, `target/compiled/`, `total:`, `unknown-column`, `unknown-query`, `unknown-report`, `unknown-set`, `unread-var`, `var_schema`, `vars`, `vars:`, `where`.
 
 ## Connect
