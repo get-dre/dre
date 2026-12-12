@@ -66,6 +66,9 @@ fn connect(host: &str, port: u16, rules: &Rules) -> std::result::Result<RustlsFt
 /// which nothing reads, so closing it resets the connection and vsftpd fails the upload.
 /// `tls13` is the fallback for servers that only speak TLS 1.3.
 fn tls_config(accept_invalid: bool, tls13: bool) -> std::result::Result<Arc<ClientConfig>, String> {
+    // Deprecated in rustls 0.23.48 for lacking post-quantum key exchange; the ring backend has
+    // no other provider, and we use TLS 1.2 first.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let versions: &[&rustls::SupportedProtocolVersion] = if tls13 {
         &[&rustls::version::TLS13]
