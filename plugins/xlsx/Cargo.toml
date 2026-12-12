@@ -21,4 +21,4 @@ serde.workspace = true
 dre-plugin-host.workspace = true
 tempfile.workspace = true
 serde_json.workspace = true
-calamine = "0.38"
+calamine = "0.40"
