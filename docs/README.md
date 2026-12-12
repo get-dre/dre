@@ -10,22 +10,22 @@ Install DRE, learn the ideas, and make a first report.
 
 - [Getting started](getting-started.md): Build your first DRE report: let a coding agent with DRE's skills set it up for you, or write the SQL and YAML yourself and run it from the command line.
 - [Install](install.md): Install DRE on macOS, Linux or Windows with the install script, Homebrew, Scoop, pip or cargo, verify the download, and check the installed command.
-- [Your first report in 10 minutes](first-report.md): Build an Excel report with DuckDB, then add variables, tabs, formats, Sets, a schedule and local delivery.
-- [Concepts](concepts.md): Reports, Sets, Bindings, templates, lookups, plugins, delivery, logs, verification and selecting.
+- [Your first report in 10 minutes](first-report.md): Build your first Excel report with DuckDB in about 10 minutes, then add variables, tabs, formats, Sets, a schedule and local delivery, step by step.
+- [Concepts](concepts.md): The ideas behind DRE: reports, Sets, Bindings, templates, lookups, plugins, delivery, logs, verification and selecting, each with links to the details.
 
 ## Build reports
 
 Queries, outputs, templates, lookups and messages.
 
-- [Build and run reports](building-reports.md): Commands, the report YAML, profiles, dependencies and what a run does.
+- [Build and run reports](building-reports.md): How a DRE report works: the commands, the report YAML, connection profiles, plugin dependencies and what happens during a run, from query to delivered file.
 - [Templates](templates.md): Jinja in SQL, paths and options: connection, destination, source(), profile(), columns(), dates and timezones.
 - [Lookups](lookups.md): Lookups are mapping tables kept as files in your project, with typed columns, loaded inline or as a temp table, plus quoting, an example and common errors.
-- [Messages](messages.md): Headline numbers to Slack, Teams, Google Chat and email, built from a report's own queries.
+- [Messages](messages.md): Send headline numbers to Slack, Microsoft Teams, Google Chat and email, built from a report's own queries, with conditional sending and number formatting.
 - [Per-row outputs](per-row-outputs.md): One statement, file or email per member, client or account from one run: for_each, each.*, failures, retries, masking and held deliveries.
 - [Password-protect PDFs and zip report packs](password-protected-outputs.md): Send password-protected PDF statements and AES-256 zip packs: pdf password:, zip: on destinations, secret_columns masking, and the password by another route.
-- [DRE practices](practices.md): The opinions DRE’s agent skills give, and the reasons behind them.
-- [AI-ready reports](ai-ready-reports.md): Turn reviewed report logic and upstream documentation into trustworthy context for AI.
-- [Project configuration](project-configuration.md): Share defaults, override reports and Sets, and bound template queries.
+- [DRE practices](practices.md): The rules DRE's agent skills follow, each with an ID such as SEC-1 or REP-2 and the reasoning behind it, so you can check the advice. Good for people too.
+- [AI-ready reports](ai-ready-reports.md): Turn reviewed report SQL, declared inputs and upstream table documentation, from dbt or any well-documented pipeline, into trustworthy context for AI.
+- [Project configuration](project-configuration.md): Use dre_project.yml to share defaults across reports: the connection profile, outputs, folder config, report and Set overrides, and limits on template queries.
 - [Tested examples](examples.md): Complete, copyable projects with checked output: Excel, bank files, Sets, messages, SFTP, cloud storage, warehouses and password-protected statements.
 - [Moving from SAS, SSRS or Crystal](moving-from-ssrs-or-crystal.md): Migrate reporting from SAS, SSRS, Crystal or SQL with dre-port: dependency assessment, database SQL, business-rule validation and optional output parity.
 - [Build on another report with extends:](extends.md): Reuse a reviewed report's queries with extends: filter, group, pick, rename, sort and limit them, give the result its own output, and bundle several reports into one.
@@ -41,7 +41,7 @@ Connections, targets and the sources reports read.
 
 Schedules, orchestrators and where runs write their files.
 
-- [Schedules](schedules.md): Name schedules in schedules.yml, share timings, see when they fire, and run them from your orchestrator.
+- [Schedules](schedules.md): Name schedules in schedules.yml, share timings, see when each one fires with dre schedule ls, and run them from cron, Airflow or any orchestrator you use.
 - [Schedule occurrences: `dre schedule ls`](schedule-ls.md): When a project's schedules fire, as a table or a versioned JSON document with the command for each firing, and its JSON Schema.
 - [Orchestration recipe](orchestration.md): Self-host scheduling: load occurrences into a database after every merge, refresh weekly, and run what's due. With Airflow, Databricks Jobs and cron.
 - [The target path](target-path.md): The target path: where DRE writes compiled SQL, outputs, snapshots and the project manifest, how overlapping runs are kept apart, and how to clean it.
@@ -51,20 +51,20 @@ Schedules, orchestrators and where runs write their files.
 
 Installing plugins, the registry, and every first-party plugin.
 
-- [Managing plugins](managing-plugins.md): Plugin packages are installed on demand; how to have them in place before the first run.
+- [Managing plugins](managing-plugins.md): Every source, format and destination is a plugin package DRE installs on demand. How to pin and update plugins, or install them ahead of the first run in CI.
 - [Plugin packages, the registry and `dre.lock`](registry.md): Plugin packages, the registry index and dre.lock: how DRE finds, installs and pins plugins, extensions and macro packages, and how to publish a release.
 - [First-party plugins](plugins.md): The first-party DRE plugins for sources, formats and destinations, with each one's profile fields and output options and a link to its own page.
 - [DuckDB](plugin-duckdb.md): Run report SQL on DuckDB with the duckdb source: profile fields, notes, and running reports on local files without any database server.
 - [PostgreSQL](plugin-postgres.md): Run report SQL on PostgreSQL with the postgres source: profile fields, TLS, SSH bastions, and checking the connection before porting a report.
-- [Databricks](plugin-databricks.md): The databricks source and destination: SQL warehouses, Volumes and workspace files.
+- [Databricks](plugin-databricks.md): Query Databricks SQL warehouses and deliver report files to Unity Catalog Volumes or workspace files with DRE's databricks source and destination.
 - [BigQuery](plugin-bigquery.md): Run report SQL on Google BigQuery with the bigquery source: sign-in methods, job settings, notes, and testing the billing and data projects separately.
 - [Snowflake](plugin-snowflake.md): Run report SQL on Snowflake with the snowflake source: sign-in methods, role, warehouse and connection settings, and testing the chosen role and warehouse.
-- [ClickHouse](plugin-clickhouse.md): The clickhouse source: HTTP or native, TLS, ClickHouse Cloud and SSH bastions.
+- [ClickHouse](plugin-clickhouse.md): Read ClickHouse in SQL reports with DRE's clickhouse source: HTTP or native protocol, TLS, ClickHouse Cloud and SSH bastion hosts, with every connection option.
 - [csv and delimited](plugin-csv.md): Write CSV and other delimited text files with the csv and delimited formats: options, quoting and encoding, and exporting a file for a downstream importer.
 - [Fixed-width text](plugin-fixed_width.md): Write fixed-width text files, such as payment files for a bank, with the fixed_width format: column layout, value padding, and checking the receiver's layout.
 - [Parquet](plugin-parquet.md): Write Parquet files with the parquet format: how query column types map to Parquet types, and keeping types intact in an export for an analytics platform.
 - [Excel (xlsx)](plugin-xlsx.md): Write Excel workbooks with the xlsx format: multi-sheet tabs, column widths, styles, number formats, formulas, totals rows and branded templates.
-- [PDF and HTML documents](plugin-document.md): The html and pdf formats: a branded document from a Jinja HTML + CSS template, with no browser.
+- [PDF and HTML documents](plugin-document.md): Build branded PDF and HTML reports from SQL with DRE's html and pdf formats: a Jinja HTML and CSS template, rendered to PDF without a browser.
 - [Amazon S3](plugin-s3.md): Deliver reports to Amazon S3 or S3-compatible storage with the s3 destination: credentials, paths, notes, and delivering a dated finance export.
 - [Google Cloud Storage](plugin-gcs.md): Deliver reports to Google Cloud Storage with the gcs destination: credentials, bucket paths, notes, and archiving a workbook with application credentials.
 - [Azure Blob Storage](plugin-azure_blob.md): Deliver reports to Azure Blob Storage with the azure_blob destination: credentials, container paths, notes, and archiving a workbook with an Azure identity.
@@ -80,22 +80,22 @@ Installing plugins, the registry, and every first-party plugin.
 
 The command line, every YAML file, error codes, environment variables and the manifest.
 
-- [CLI reference](cli-reference.md): Every dre command, subcommand and flag, with defaults and environment variables.
-- [YAML reference](yaml-reference.md): Every key of every YAML file a DRE project uses, generated from the JSON Schemas.
+- [CLI reference](cli-reference.md): Every dre command, subcommand and flag, with its defaults and the environment variables it reads, generated from the CLI itself so it matches the release.
+- [YAML reference](yaml-reference.md): Every key of every YAML file a DRE project uses, from dre_project.yml and report files to profiles.yml and schedules.yml, generated from the JSON Schemas.
 - [dre_project.yml reference](reference-project.md): Every key of dre_project.yml, the DRE project file: default profile and output, reports, flags, dispatch and plugins, with their types.
-- [Report YAML reference](reference-report.md): Every key of a report YAML file: queries, output, destinations, Sets and templates.
+- [Report YAML reference](reference-report.md): Every key of a report YAML file: its queries, output, destinations, Sets and templates, with the type, default and description of each key.
 - [sets.yml reference](reference-sets.md): Every key of a Sets file, which runs one report once per client, region or store with its own variables, file names and recipients.
 - [schedules.yml reference](reference-schedules.md): Every key of schedules.yml, where named schedules say which report runs when and with which variables, including the every key for recurring timings.
 - [timings.yml reference](reference-timings.md): Every key of timings.yml: named timings that several schedules share, including the every key, so one change moves every schedule that uses it.
-- [profiles.yml reference](reference-profiles.md): Every key of profiles.yml: connections, destinations and their targets.
-- [Sources reference](reference-sources.md): Every key of a sources declaration: sources, tables and columns, as in dbt.
+- [profiles.yml reference](reference-profiles.md): Every key of profiles.yml, DRE's file kept outside the project: database connections, delivery destinations and their targets, with types and defaults.
+- [Sources reference](reference-sources.md): Every key of a sources declaration in dbt's sources format: sources, tables and columns, plus the profile key DRE adds to pick each source's connection.
 - [dependencies.yml reference](reference-dependencies.md): Every key of dependencies.yml: the plugin packages, companion extensions and macro packages a DRE project installs, and how dre.lock pins them.
 - [Lookup config reference](reference-lookups.md): Every key of a lookup's config file: the columns, types and loading options of a mapping table kept as a file in your DRE project.
 - [Error codes reference](reference-error-codes.md): Every error code DRE reports, grouped by usage, config, plugins, connections, queries and delivery, with what each one means and how to fix it.
-- [Exit codes](exit-codes.md): What each dre exit code means, so a scheduler knows whether to retry, alert or stop.
+- [Exit codes](exit-codes.md): What each dre exit code means for every command, so a scheduler or orchestrator such as cron or Airflow knows whether to retry a job, alert someone or stop.
 - [Environment variables](environment-variables.md): Every DRE_* environment variable and what it does, including DRE_RUN_AT to give a scheduled run or a late rerun a fixed, reproducible reporting period.
-- [The manifest and `run_results.json`](manifest.md): The project manifest and the per-run results file, with the manifest JSON Schema.
-- [Glossary](glossary.md): DRE terms, from Bindings and Sets to targets, sources and run artifacts.
+- [The manifest and `run_results.json`](manifest.md): The manifest.json and run_results.json files DRE writes into the target path: what each records, how they pair up, and the JSON Schema of the manifest.
+- [Glossary](glossary.md): DRE terms defined, from Bindings and Sets to targets, sources, lookups and run artifacts, with notes where a word means something different than in dbt.
 
 ## Upgrading
 
@@ -104,7 +104,7 @@ Updating DRE and what changed in each release.
 - [Updating DRE](updating.md): Update DRE with dre system update or your install method (Homebrew, Scoop, pip, cargo), and rehearse an update against a small report first.
 - [Stability contract](stability.md): The public contracts covered by DRE 1.0, how versions signal changes, and which implementation details remain internal.
 - [New in 0.12](new-in-0.12.md): Strict configuration, explicit data-check workflows, versioned machine outputs and migration away from legacy layouts.
-- [New in 0.10](new-in-0.10.md): JDBC sources use operator-managed Java, and MiniJinja updates change several template results.
+- [New in 0.10](new-in-0.10.md): What changed in DRE 0.10: JDBC sources run on operator-managed Java, and MiniJinja updates change several template results. What to check when you upgrade.
 - [New in 0.9](new-in-0.9.md): Selected runs isolate report errors, per-row populations stream to disk, and the core is prepared for large projects.
 - [New in 0.8](new-in-0.8.md): A YAML parser update: keys pulled in by <<: merges report the merge line, and a few previously rejected YAML forms now parse.
 - [New in 0.7](new-in-0.7.md): Password-protected PDFs, zip report packs with AES-256 passwords on any destination, and secret_columns to keep passwords out of logs and results.
@@ -120,7 +120,7 @@ The plugin protocol, building from source and editor setup.
 
 - [DRE plugin protocol, version 1](protocol.md): The DRE plugin protocol, version 1: how a plugin talks to DRE over streams and frames, the handshake, errors and versioning, to write one in any language.
 - [Building from source](building-from-source.md): Build dre and the first-party plugins from source: the Rust workspace with cargo and the Go Databricks plugin, for development or an unsupported platform.
-- [Editor setup](editor-setup.md): Autocomplete and validation for DRE's YAML files in VS Code and JetBrains, from the JSON Schemas.
+- [Editor setup](editor-setup.md): Autocomplete, hover docs and validation for DRE's YAML files in VS Code and JetBrains IDEs, from the published JSON Schemas and one comment line per file.
 
 ## Adding a page
 

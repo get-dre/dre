@@ -1,6 +1,6 @@
 ---
 title: "Your first report in 10 minutes"
-description: "Build an Excel report with DuckDB, then add variables, tabs, formats, Sets, a schedule and local delivery."
+description: "Build your first Excel report with DuckDB in about 10 minutes, then add variables, tabs, formats, Sets, a schedule and local delivery, step by step."
 section: get-started
 position: 3
 ---

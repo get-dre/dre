@@ -1,6 +1,6 @@
 ---
 title: "Concepts"
-description: "Reports, Sets, Bindings, templates, lookups, plugins, delivery, logs, verification and selecting."
+description: "The ideas behind DRE: reports, Sets, Bindings, templates, lookups, plugins, delivery, logs, verification and selecting, each with links to the details."
 section: get-started
 position: 4
 ---

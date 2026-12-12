@@ -12,6 +12,10 @@ The [tutorial project](https://github.com/get-dre/dre/blob/master/examples/tutor
 [profiles reference](reference-profiles.md) lists shared keys; the
 [glossary](glossary.md) defines connection, destination, source and target.
 
+Coming from dbt? DRE's `profiles.yml` is its own file: it lists `connections:` and
+`destinations:` rather than dbt's `outputs:`, and DRE looks in `~/.dre`, not `~/.dbt`. Picking a
+target with `--target` or a profile's own `target:` works the way it does in dbt.
+
 > **Changed in 0.2.** `profiles.yml` calls database connections `connections:` (it was
 > `sources:`), and each query can run on its own connection. **Changed in 0.2.1:** each profile
 > has its own default `target:` again, a missing entry is an error, and `{deliver: false}` marks

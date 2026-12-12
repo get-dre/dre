@@ -1,6 +1,6 @@
 ---
 title: "ClickHouse"
-description: "The clickhouse source: HTTP or native, TLS, ClickHouse Cloud and SSH bastions."
+description: "Read ClickHouse in SQL reports with DRE's clickhouse source: HTTP or native protocol, TLS, ClickHouse Cloud and SSH bastion hosts, with every connection option."
 section: plugins
 position: 9
 ---

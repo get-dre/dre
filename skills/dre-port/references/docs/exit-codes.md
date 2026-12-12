@@ -1,6 +1,6 @@
 ---
 title: "Exit codes"
-description: "What each dre exit code means, so a scheduler knows whether to retry, alert or stop."
+description: "What each dre exit code means for every command, so a scheduler or orchestrator such as cron or Airflow knows whether to retry a job, alert someone or stop."
 section: reference
 position: 13
 ---

@@ -1,6 +1,6 @@
 ---
 title: "Sources reference"
-description: "Every key of a sources declaration: sources, tables and columns, as in dbt."
+description: "Every key of a sources declaration in dbt's sources format: sources, tables and columns, plus the profile key DRE adds to pick each source's connection."
 section: reference
 position: 9
 ---

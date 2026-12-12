@@ -1,6 +1,6 @@
 ---
 title: "profiles.yml reference"
-description: "Every key of profiles.yml: connections, destinations and their targets."
+description: "Every key of profiles.yml, DRE's file kept outside the project: database connections, delivery destinations and their targets, with types and defaults."
 section: reference
 position: 8
 ---

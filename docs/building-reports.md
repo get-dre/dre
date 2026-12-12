@@ -1,6 +1,6 @@
 ---
 title: "Build and run reports"
-description: "Commands, the report YAML, profiles, dependencies and what a run does."
+description: "How a DRE report works: the commands, the report YAML, connection profiles, plugin dependencies and what happens during a run, from query to delivered file."
 section: build-reports
 position: 1
 ---

@@ -1,6 +1,6 @@
 ---
 title: "Messages"
-description: "Headline numbers to Slack, Teams, Google Chat and email, built from a report's own queries."
+description: "Send headline numbers to Slack, Microsoft Teams, Google Chat and email, built from a report's own queries, with conditional sending and number formatting."
 section: build-reports
 position: 4
 ---

@@ -1,6 +1,6 @@
 ---
 title: "CLI reference"
-description: "Every dre command, subcommand and flag, with defaults and environment variables."
+description: "Every dre command, subcommand and flag, with its defaults and the environment variables it reads, generated from the CLI itself so it matches the release."
 section: reference
 position: 1
 ---

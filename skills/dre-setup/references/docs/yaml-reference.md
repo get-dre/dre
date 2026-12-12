@@ -1,6 +1,6 @@
 ---
 title: "YAML reference"
-description: "Every key of every YAML file a DRE project uses, generated from the JSON Schemas."
+description: "Every key of every YAML file a DRE project uses, from dre_project.yml and report files to profiles.yml and schedules.yml, generated from the JSON Schemas."
 section: reference
 position: 2
 ---

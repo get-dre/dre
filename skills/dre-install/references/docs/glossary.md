@@ -1,6 +1,6 @@
 ---
 title: "Glossary"
-description: "DRE terms, from Bindings and Sets to targets, sources and run artifacts."
+description: "DRE terms defined, from Bindings and Sets to targets, sources, lookups and run artifacts, with notes where a word means something different than in dbt."
 section: reference
 position: 17
 ---
