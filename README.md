@@ -15,6 +15,7 @@
   <a href="https://pypi.org/project/dre-cli/"><img src="https://img.shields.io/pypi/dm/dre-cli?label=pypi%20downloads" alt="PyPI downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/get-dre/dre" alt="License: GPL-3.0"></a>
   <a href="https://getdre.com/docs/"><img src="https://img.shields.io/badge/docs-getdre.com-1d6fd8" alt="Documentation"></a>
+  <a href="https://dbtools.dev/?ref=badge"><img src="https://img.shields.io/badge/featured%20on-DB%20Tools-7c3aed" alt="Featured on DB Tools"></a>
 </p>
 
 # DRE

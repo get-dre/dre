@@ -1,6 +1,6 @@
 ---
 title: "New in 0.10"
-description: "JDBC sources use operator-managed Java, and MiniJinja updates change several template results."
+description: "What changed in DRE 0.10: JDBC sources run on operator-managed Java, and MiniJinja updates change several template results. What to check when you upgrade."
 section: upgrading
 position: 4
 ---

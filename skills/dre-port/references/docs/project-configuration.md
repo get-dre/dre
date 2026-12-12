@@ -1,6 +1,6 @@
 ---
 title: "Project configuration"
-description: "Share defaults, override reports and Sets, and bound template queries."
+description: "Use dre_project.yml to share defaults across reports: the connection profile, outputs, folder config, report and Set overrides, and limits on template queries."
 section: build-reports
 position: 9
 ---

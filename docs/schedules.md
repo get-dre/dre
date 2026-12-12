@@ -1,6 +1,6 @@
 ---
 title: "Schedules"
-description: "Name schedules in schedules.yml, share timings, see when they fire, and run them from your orchestrator."
+description: "Name schedules in schedules.yml, share timings, see when each one fires with dre schedule ls, and run them from cron, Airflow or any orchestrator you use."
 section: schedule-and-run
 position: 1
 ---

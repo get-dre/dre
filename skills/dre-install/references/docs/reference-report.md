@@ -1,6 +1,6 @@
 ---
 title: "Report YAML reference"
-description: "Every key of a report YAML file: queries, output, destinations, Sets and templates."
+description: "Every key of a report YAML file: its queries, output, destinations, Sets and templates, with the type, default and description of each key."
 section: reference
 position: 4
 ---

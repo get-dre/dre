@@ -1,6 +1,6 @@
 ---
 title: "Managing plugins"
-description: "Plugin packages are installed on demand; how to have them in place before the first run."
+description: "Every source, format and destination is a plugin package DRE installs on demand. How to pin and update plugins, or install them ahead of the first run in CI."
 section: plugins
 position: 1
 ---

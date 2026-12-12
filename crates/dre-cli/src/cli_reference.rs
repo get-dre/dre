@@ -45,7 +45,7 @@ const EXAMPLES: &[(&str, &str)] = &[
 pub fn page(mut cli: Command) -> String {
     cli.build();
     let mut out = String::from(
-        "---\ntitle: \"CLI reference\"\ndescription: \"Every dre command, subcommand and flag, with defaults and environment variables.\"\nsection: reference\nposition: 1\n---\n\n\
+        "---\ntitle: \"CLI reference\"\ndescription: \"Every dre command, subcommand and flag, with its defaults and the environment variables it reads, generated from the CLI itself so it matches the release.\"\nsection: reference\nposition: 1\n---\n\n\
          # CLI reference\n\n\
          <!-- Generated from the CLI definitions by crates/dre-cli/src/cli_reference.rs. Edit the code, not this page. -->\n\n\
          Every `dre` command and flag. `dre <command> --help` prints the same text. Every command \

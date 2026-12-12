@@ -1,6 +1,6 @@
 ---
 title: "The manifest and `run_results.json`"
-description: "The project manifest and the per-run results file, with the manifest JSON Schema."
+description: "The manifest.json and run_results.json files DRE writes into the target path: what each records, how they pair up, and the JSON Schema of the manifest."
 section: reference
 position: 15
 ---

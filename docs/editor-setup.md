@@ -1,6 +1,6 @@
 ---
 title: "Editor setup"
-description: "Autocomplete and validation for DRE's YAML files in VS Code and JetBrains, from the JSON Schemas."
+description: "Autocomplete, hover docs and validation for DRE's YAML files in VS Code and JetBrains IDEs, from the published JSON Schemas and one comment line per file."
 section: extend
 position: 3
 ---

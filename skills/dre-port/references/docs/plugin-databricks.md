@@ -1,6 +1,6 @@
 ---
 title: "Databricks"
-description: "The databricks source and destination: SQL warehouses, Volumes and workspace files."
+description: "Query Databricks SQL warehouses and deliver report files to Unity Catalog Volumes or workspace files with DRE's databricks source and destination."
 section: plugins
 position: 6
 ---
