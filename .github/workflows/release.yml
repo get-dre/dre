@@ -153,8 +153,14 @@ jobs:
       # SBOM reflects what's in the binary. Go binaries carry it already.
       # A prebuilt binary, checked against the action's pinned checksum, rather than a minute or two
       # of `cargo install` on every runner.
+      # Windows runners have no `unzip` now, which the action needs for its zip: build it instead.
+      - name: Install cargo-auditable (Windows)
+        if: needs.plan.outputs.go == '' && runner.os == 'Windows'
+        shell: bash
+        run: cargo install cargo-auditable --version 0.7.6 --locked
+
       - name: Install cargo-auditable
-        if: needs.plan.outputs.go == ''
+        if: needs.plan.outputs.go == '' && runner.os != 'Windows'
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-auditable@0.7.6
