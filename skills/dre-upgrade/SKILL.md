@@ -3,7 +3,7 @@ name: dre-upgrade
 description: Check for and apply updates to DRE (the `dre` CLI) and to these DRE agent skills - reports installed and latest versions, whether they're compatible, and the right update command for how each was installed. Use when the user asks "is there an update?", "upgrade dre", "update the dre skills", or another DRE skill found the installed dre outside the skills' supported range.
 license: GPL-3.0-only
 metadata:
-  version: "5.6.0"
+  version: "5.6.1"
   dre: ">=0.9.0, <0.15.0"
 ---
 
@@ -25,8 +25,10 @@ chooses. This is the only DRE skill that uses the network, and only because the 
   have one, otherwise numbered, recommended first, at most four, plus "or tell me something
   else". When they aren't (a table, a recipient, a layout), ask for free text and give an
   example answer. When the choice changes the YAML, show the few lines each option would write.
-- **Several open decisions?** List them in a line each if that helps, but ask only the first
-  one, and the next after the user answers. A summary at the end of a step is no exception.
+- **Several open decisions?** List them in a line each if that helps, as statements without a
+  question mark, but ask only the first one, and the next after the user answers. A summary at the end of a step is no exception, nor
+  is a confirmation: asking leave to write files is that reply's one question, with no "also
+  tell me ..." added to it.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.

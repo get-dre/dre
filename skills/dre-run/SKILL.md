@@ -3,7 +3,7 @@ name: dre-run
 description: Invoke this skill before DRE run or scheduling answers or CLI use, even quick questions about when a schedule fires. Validate, compile, test (dre test), build (dre build, where data tests gate delivery), preview, run and deliver DRE reports, confirming before production runs or real deliveries, and explain failures. Also retries failed rows, releases held deliveries, clears stale locks, prunes old runs, previews and reruns schedule firings, and wires DRE into an orchestrator (cron, Airflow, Databricks Jobs). Use when the user wants to run, test, build, preview or deliver a dre report, or asks why a run, validate or delivery failed. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
 license: GPL-3.0-only
 metadata:
-  version: "5.6.0"
+  version: "5.6.1"
   dre: ">=0.9.0, <0.15.0"
 ---
 
@@ -70,8 +70,10 @@ shell, then tell me and I'll check it's set without showing it."
   have one, otherwise numbered, recommended first, at most four, plus "or tell me something
   else". When they aren't (a table, a recipient, a layout), ask for free text and give an
   example answer. When the choice changes the YAML, show the few lines each option would write.
-- **Several open decisions?** List them in a line each if that helps, but ask only the first
-  one, and the next after the user answers. A summary at the end of a step is no exception.
+- **Several open decisions?** List them in a line each if that helps, as statements without a
+  question mark, but ask only the first one, and the next after the user answers. A summary at the end of a step is no exception, nor
+  is a confirmation: asking leave to write files is that reply's one question, with no "also
+  tell me ..." added to it.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.

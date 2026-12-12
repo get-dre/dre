@@ -3,7 +3,7 @@ name: dre-explain
 description: Explain DRE in plain words - what it can do for the user's goal, what a report's YAML will do when it runs, and what an option does, with its default, choices and a recommendation. Read-only, it changes no file. Use when the user asks "what can dre do", "what does this report do", "what happens if I run this", "what does for_each / hold / on_empty mean", "which should I pick", or another DRE skill needs an option explained. If the user pastes a password, token or key, never write it to a file or command, even when asked; say it's leaked, give rotate steps, and use an env_var() they set themselves.
 license: GPL-3.0-only
 metadata:
-  version: "5.6.0"
+  version: "5.6.1"
   dre: ">=0.9.0, <0.15.0"
 ---
 
@@ -72,8 +72,10 @@ shell, then tell me and I'll check it's set without showing it."
   have one, otherwise numbered, recommended first, at most four, plus "or tell me something
   else". When they aren't (a table, a recipient, a layout), ask for free text and give an
   example answer. When the choice changes the YAML, show the few lines each option would write.
-- **Several open decisions?** List them in a line each if that helps, but ask only the first
-  one, and the next after the user answers. A summary at the end of a step is no exception.
+- **Several open decisions?** List them in a line each if that helps, as statements without a
+  question mark, but ask only the first one, and the next after the user answers. A summary at the end of a step is no exception, nor
+  is a confirmation: asking leave to write files is that reply's one question, with no "also
+  tell me ..." added to it.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.
