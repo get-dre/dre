@@ -78,7 +78,8 @@ shell, then tell me and I'll check it's set without showing it."
   example answer. When the choice changes the YAML, show the few lines each option would write.
 - **Several open decisions?** List them in a line each if that helps, as statements without a
   question mark, but ask only the first one, and the next after the user answers. A summary at the end of a step is no exception, nor
-  is a confirmation: asking leave to edit a profile is that reply's one question.
+  is a confirmation: asking leave to write files is that reply's one question, with no "also
+  tell me ..." added to it.
 - **Say what you don't know.** When the user's tool, file format or system is one you don't know
   well, say so plainly and ask for what would help: an export, a screenshot, a sample file, a
   description. The more they share, the better the result. Never present a guess as a fact.
