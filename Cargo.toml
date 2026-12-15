@@ -30,7 +30,7 @@ minijinja-contrib = { version = "3", features = ["pycompat"] }
 regex = "1"
 chrono = "0.4"
 chrono-tz = "0.10"
-walkdir = "2"
+walkdir = "3"
 semver = { version = "1", features = ["serde"] }
 tempfile = "3"
 assert_cmd = "2"
